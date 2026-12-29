@@ -61,7 +61,7 @@ export function sheetSvg(sh: Sheet, o: { sheetNo: number; sheets: number; projec
   if (o.frame !== false && !inf) b += `<g data-layer="FRAME">${frameSvg(sh, { sheetNo: o.sheetNo, sheets: o.sheets, project: o.project, units: o.units, fontUi: fonts.ui, fontMono: fonts.mono, zones: RL.frameZones(S.project.value, sh) }).svg}</g>`;
   else b += `<rect x="${vx}" y="${vy}" width="${W}" height="${H}" fill="#fff"/>`;
   b += sheetBody(sh, { fmt: o.fmt, pdf: o.pdf });
-  // reference lines (unless Preferences › Designer hides them when printing) and EPLAN-style cross-reference text; connector blockers never print
+  // reference lines (unless Preferences › Designer hides them when printing) and cross-reference text; connector blockers never print
   const pr = S.project.value; if (pr?.circuits?.[sh.id]) { b += RL.exportLinesSvg(pr, sh, [vx, vy, W, H], fonts.ui); if (RL.dprefs().xrefText) { const x = xrefSvg(pr, sh, fonts.mono); if (x) b += `<g data-layer="XREF">${x}</g>`; } }
   const style = o.fontCss ? `<style>${o.fontCss}</style>` : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${r2(W / s)}mm" height="${r2(H / s)}mm" viewBox="${vx} ${vy} ${r2(W)} ${r2(H)}"><title>${escX(sh.name)}</title>${style}${b}</svg>`;

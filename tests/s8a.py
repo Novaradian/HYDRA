@@ -10,7 +10,7 @@ with sync_playwright() as p:
     pg.goto('file://'+S+'/dist/HYDRA/HYDRA.html'); pg.wait_for_timeout(2500); ev=pg.evaluate
     pg.add_script_tag(path=S+'/tests/t8/seqprog.js')
     H="window.HYDRA"; P="window.HYDRA.plc"; L="window.HYDRA.plc.state"
-    check('version 0.8.1', ev(f"{H}.version")=='0.8.1')
+    check('version 0.8.2', ev(f"{H}.version")=='0.8.2')
     check('Blockly not loaded at start (lazy)', ev("!window.HYDRA_BLOCKLY"))
     # ---------- launcher + chooser + new program ----------
     ev(f"{H}.Pj.createProject({{name:'S8a', template:'blank', unitSystem:'SI-bar'}})"); pg.wait_for_timeout(400)

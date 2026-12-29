@@ -96,7 +96,7 @@ when `app/` or `mobile/` changes on `main`). Steps, signing and installing: [mob
 ### Windows desktop app (optional)
 `desktop/` builds **HYDRA.exe** with [Tauri 2](https://tauri.app): an installer, an MSI and a portable exe.
 On GitHub: open the **Actions** tab, choose **Build HYDRA (Windows)**, then **Run workflow**. The exe, installer and MSI
-appear as a download when it finishes; publishing a release with a tag such as `v0.8.1` also attaches them to it.
+appear as a download when it finishes; publishing a release with a tag such as `v0.8.2` also attaches them to it.
 To build on your own PC see [desktop/BUILD_WINDOWS.md](desktop/BUILD_WINDOWS.md). The browser build above is the reference build;
 the exe wraps the same app in a native window.
 

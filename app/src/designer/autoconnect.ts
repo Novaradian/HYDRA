@@ -1,4 +1,4 @@
-// Auto connect (EPLAN style): when a part is placed or moved and one of its open ports lines up exactly with an open
+// Auto connect: when a part is placed or moved and one of its open ports lines up exactly with an open
 // port of another part of the same medium (hydraulic ↔ hydraulic, pneumatic ↔ pneumatic, electric ↔ electric),
 // the two ports face each other and nothing stands between them, a straight line is drawn between them.
 // Rules: straight lines only (same x or same y), the nearest aligned port wins, ports that already have a line are

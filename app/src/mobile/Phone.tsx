@@ -495,7 +495,7 @@ function MorePage() {
   const p = S.project.value!; const cs = anySheet(); const u = S.prefs.value.unitSystem; const v = Sim.simView.value; const ps = st.phoneSheet.value; const nErr = errLog.value.length;
   const share = async () => { try { const blob = await Pj.toZip(p); download((p.manifest.name || 'project').replace(/[^\w.-]+/g, '_') + '.hydra', blob, 'application/zip'); } catch (e: any) { S.notify(t('Export failed') + ': ' + (e?.message || e), 'err'); } };
   return <div class="m-pad">
-    <div class="m-hero">
+    <div class="m-hero m-calc">
       <b>{ic(I.Calculator, 18)}{t('Calculator')}</b><small>{t('Cylinder, pump, pipe, accumulator and more')}</small>
       <div class="m-qc">{['Cylinder force & speed', 'Pump flow & power', 'Pipe velocity', 'Accumulator size'].map(l => <button onClick={() => runCmd('menu.calc')}>{t(l)}</button>)}</div>
     </div>
@@ -522,6 +522,7 @@ function MorePage() {
       <Row icon={I.FolderOpen} label={t('Open project')} onClick={() => Pj.openProject()} />
       <Row icon={I.FilePlus} label={t('New project')} onClick={() => runCmd('file.new')} />
       <Row icon={I.FileText} label={t('Project Properties…')} onClick={() => runCmd('file.props')} />
+      <Row icon={I.LifeBuoy} label={t('Recover unsaved work')} sub={t('Recovery copies kept when HYDRA closed with unsaved changes')} onClick={() => runCmd('file.recover')} />
       <Row icon={I.X} label={t('Close Project')} onClick={() => runCmd('file.close')} right={null} />
     </div>
     {cs && <><div class="m-sec">{t('Circuit')}</div>

@@ -77,7 +77,11 @@ function filter(e: FlatEl, H: boolean): SimEl | null {
   const ks = Object.keys(e.ports); const a = node(e, ks[0]), b = ks[1] ? node(e, ks[1]) : -1; if (b < 0) return null;
   const id = simId(e.g); const byp = V(e, 'dp', (H ? 3 : 0.5) * BAR); const hasBy = /bypass/.test(id); const st = { q: 0, dp: 0, bypass: false };
   return { key: e.key, tag: e.tag, el: e, nodes: [a, b], kind: 'pass', state: st,
-    read: () => ({ text: `Δp ${fmtP(st.dp)} · ${fmtQ(st.q, H)}${st.dp > byp ? (hasBy ? ' · bypass open' : ' · clogged!') : ''}`, on: st.dp > byp }) };
+    // 0.8.2: a filter without a bypass has no direction, so the sign of q and Δp only tells which port was joined first:
+    // show them unsigned and check the clog limit on |Δp| (it never showed when drawn the other way round). A filter with a
+    // bypass keeps the sign: its check valve opens one way only. Display only: the solver's numbers are unchanged.
+    read: () => { const dp = hasBy ? st.dp : Math.abs(st.dp), q = hasBy ? st.q : Math.abs(st.q);
+      return { text: `Δp ${fmtP(dp)} · ${fmtQ(q, H)}${dp > byp ? (hasBy ? ' · bypass open' : ' · clogged!') : ''}`, on: dp > byp }; } };
 }
 // tanks: one part per port; the oil temperature is hydra-core's (its thermal model of the tank)
 function tank(s: Sim, e: FlatEl, H: boolean): SimEl[] {

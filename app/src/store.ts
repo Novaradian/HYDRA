@@ -7,7 +7,7 @@ import type { UnitSystem } from './units';
 import { newProgram } from './plc/compile';
 enablePatches();
 
-export const APP_VERSION = '0.8.1';
+export const APP_VERSION = '0.8.2';
 export const FORMAT_VERSION = 2;
 
 export type NodeT = { id: string; type: 'machine' | 'assembly' | 'sheet' | 'programs' | 'program'; name: string; parent: string | null; children: string[]; sheetType?: 'hydraulic' | 'pneumatic' | 'electric'; size?: string; description?: string; created: string; language?: string };
@@ -18,7 +18,7 @@ export type Project = {
   library: any[]; registry: { nextId: number; tags: Record<string, any> }; stars: Star[]; thumbnails: Record<string, string>;
 };
 export type Prefs = { unitSystem: UnitSystem; snap: { grid: boolean; endpoint: boolean; ortho: boolean }; autosaveSec: number; sheetSize: string; lineWeight: number; confirmDelete: boolean; language: string; shortcuts: Record<string, string>; customTab: { name: string; items: string[] }; toolMode: 'popout' | 'overlay'; sim: SimPrefs; graphAuto?: boolean; graphPop?: boolean; overview?: boolean; lineColors?: { on: boolean; set?: boolean; exports: boolean; legend: boolean; uses: { id: string; name: string; color: string; builtin?: boolean }[] }; designer?: DesignerPrefs };
-// Designer: auto connect, grid ruler + reference lines, EPLAN-style cross-reference text (unset = default)
+// Designer: auto connect, grid ruler + reference lines, cross-reference text (unset = default)
 export type DesignerPrefs = { autoConnect?: boolean; ruler?: boolean; refLines?: boolean; refHideSim?: boolean; refHidePrint?: boolean; xrefText?: boolean };
 // simulation display: flow arrows on the lines and the hover tooltip
 export type SimPrefs = { anim: boolean; len: number; width: number; size: number; count: number; speed: number; color: 'pressure' | 'ink' | 'accent' | 'white'; tooltip: boolean; alerts: boolean };

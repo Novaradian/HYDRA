@@ -1,6 +1,6 @@
 {
   "name": "hydra",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "private": true,
   "description": "HYDRA — offline 2D hydraulic, pneumatic and electrical circuit CAD with simulation, a Blockly PLC and operator panels",
   "scripts": {

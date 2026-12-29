@@ -1,4 +1,4 @@
-// Unique part IDs, link references and cross-references (EPLAN style).
+// Unique part IDs, link references and cross-references (drawing-zone style, e.g. /2.3B).
 // Every placed part gets a unique ID when it is placed: hydraulic H-0001 …, pneumatic P-0001 …, electric E-0001 …
 // (three separate series, numbered across the whole project). IDs are never reused: the project registry keeps the
 // highest number given in each series. Copies get new IDs. Older projects get IDs on load, in sheet / part order.
@@ -64,7 +64,7 @@ export function index(p: any): Map<string, PartRef> {
 }
 export const sheetNo = (p: any, sid: string) => E.sheetsInOrder(p).indexOf(sid) + 1;
 export const sheetLabel = (p: any, sid: string) => p?.nodes?.[sid]?.name || p?.circuits?.[sid]?.name || '';
-/** EPLAN-style location of a part: /sheet.column row, e.g. /2.3B */
+/** Drawing-zone location of a part: /sheet.column row, e.g. /2.3B */
 export function locOf(p: any, sid: string, c: Comp) { const sh = p.circuits[sid]; return `/${sheetNo(p, sid)}.${zoneAt(p, sh, c.x, c.y)}`; }
 
 // ---------- machine-tag cross-references (read from the tags; nothing is stored) ----------

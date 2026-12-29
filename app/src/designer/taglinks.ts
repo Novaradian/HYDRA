@@ -26,7 +26,7 @@ const symOf = (s: string) => s.replace(/[^\w]+/g, '_').replace(/^_|_$/g, '');
 /** What "+" would add for a tag, or why it can't */
 export type AddPlan = { ok: true; role: Role; text: string; items: { role: Role; item: any }[] } | { ok: false; text: string };
 /** What "−" would take off for a tag */
-export type RemovePlan = { ok: boolean; text: string; gen: { sheet: string; tags: string[] }[]; hand: { sheet: string; comps: string[] }[] };
+export type TagRemovalPlan = { ok: boolean; text: string; gen: { sheet: string; tags: string[] }[]; hand: { sheet: string; comps: string[] }[] };
 
 function used(p: any) {
   const tags = new Set<string>(); const addrs = new Set<string>();
@@ -76,8 +76,8 @@ export function planSensor(p: any, cyl: string, end: '+' | '-'): AddPlan {
   return { ok: true, role: 'in', text: `Adds limit switch ${tag} (${cyl} ${end === '+' ? 'extended' : 'retracted'}) on PLC input ${addr}`, items: [{ role: 'in', item: { addr, sym: `B_${symOf(cyl)}_${end === '+' ? 'out' : 'in'}`, dev: ['std:e_limit', tag, { watch: cyl, wend }] as EP } }] };
 }
 
-export function planRemove(p: any, tag: string): RemovePlan {
-  tag = String(tag || '').trim(); const gen: RemovePlan['gen'] = []; const hand: RemovePlan['hand'] = []; const what: string[] = [];
+export function planRemove(p: any, tag: string): TagRemovalPlan {
+  tag = String(tag || '').trim(); const gen: TagRemovalPlan['gen'] = []; const hand: TagRemovalPlan['hand'] = []; const what: string[] = [];
   const io = E.plcIo(p);
   Object.values(p.circuits || {}).forEach((c: any) => { const gn: Gen | undefined = c.gen; if (gn?.kind !== 'taglinks' || handEdited(c)) return;
     const hit = gn.list.filter((it: any) => it.dev?.[1] === tag || it.tag === tag); if (!hit.length) return;
@@ -144,7 +144,7 @@ export function applyAdd(plan: AddPlan) {
   S.mutate('Add tag link', d => { plan.items.forEach(({ role, item }) => { const id = sheetFor(d, role); if (!first && role !== 'power') first = id; d.circuits[id].gen.list.push(item); redraw(d, id); }); remapPrograms(d, before); });
   S.toast(plan.text + ' — Undo takes it back', 'ok'); return first;
 }
-export function applyRemove(plan: RemovePlan) {
+export function applyRemove(plan: TagRemovalPlan) {
   if (!plan.ok) { S.toast(plan.text, 'warn'); return false; }
   const before = S.project.peek();
   S.mutate('Remove tag link', d => {

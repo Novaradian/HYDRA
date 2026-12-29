@@ -1,6 +1,6 @@
 // Grid ruler (drawing zones) and reference lines.
 // The ruler runs along the edges of the canvas: column zones 1, 2, 3 … along the top and bottom, row zones A, B, C …
-// along the left and right (ISO 5457 / EPLAN drawing zones). A pin dropped on the ruler makes a reference line across
+// along the left and right (ISO 5457 drawing zones). A pin dropped on the ruler makes a reference line across
 // the sheet: vertical from the top / bottom ruler, horizontal from the left / right ruler. Lines belong to the machine
 // (the project's machine node), so every sheet of that machine shows the same set and they are saved with it; another
 // machine (project) keeps its own set. A sheet that belongs to no machine keeps its own set on the sheet.

@@ -362,3 +362,9 @@ html.dark .m-seg.m-glass,html[data-theme=dark] .m-seg.m-glass{background:rgba(28
 .m-hero>small{display:block;color:#9FB0C3;font-size:12px;margin:3px 0 12px}
 .m-qc{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .m-qc button{height:42px;border-radius:11px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.12);color:#EEF3F9!important;font-size:12.5px;font-weight:600;text-align:left;padding:0 10px}
+/* 0.8.2 fix 1: the desktop rule .hd{position:absolute;inset:0;background} also matched the bottom-sheet header, which then covered the whole sheet (Sheets, Properties, Add part looked empty) */
+.m-bs .hd{position:static;inset:auto;background:none}
+/* 0.8.2 fix 6: .m-app button{color:inherit} beat .primary{color:#fff}: dark text on the blue buttons in pop-ups */
+.m-app button.primary{color:#fff}
+/* 0.8.2 fix 7: the calculator card shares .m-hero with the home banner (display:flex); its own class keeps it a block (no :has(), for older Android WebViews) */
+.m-hero.m-calc{display:block}

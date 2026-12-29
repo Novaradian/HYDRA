@@ -1,11 +1,29 @@
 apply plugin: 'com.android.application'
 
-// HYDRA: version and signing come from the GitHub workflow (.github/workflows/mobile.yml) through environment
-// variables, so nothing secret is stored in the repository. Without a keystore the release APK is signed with the
+// HYDRA: version and signing come from environment variables (the GitHub workflow .github/workflows/mobile.yml, or
+// set by hand on the PC), so nothing secret is stored in the repository. Without a keystore the release APK is signed with the
 // debug key, which still installs on any phone.
 def env = { String k, String d -> def v = System.getenv(k); return (v != null && v.trim()) ? v.trim() : d }
-def ksPath = env('HYDRA_KEYSTORE_FILE', '')
+// 0.8.2 release signing: one permanent key (keytool ... -alias hydra), never in the repository. The names in brackets are
+// the short ones from the 0.8.2 fix list and work too:
+//   HYDRA_KEYSTORE_FILE (HYDRA_KEYSTORE)        path to hydra-release.jks
+//   HYDRA_KEYSTORE_PASSWORD (HYDRA_STORE_PASS)  keystore password
+//   HYDRA_KEY_ALIAS                             key alias, "hydra" when not set
+//   HYDRA_KEY_PASSWORD (HYDRA_KEY_PASS)         key password, the keystore password when not set
+// Build the signed APK with: gradlew assembleRelease  (assembleDebug always uses the debug key)
+def ksPath = env('HYDRA_KEYSTORE_FILE', env('HYDRA_KEYSTORE', ''))
+def ksPass = env('HYDRA_KEYSTORE_PASSWORD', env('HYDRA_STORE_PASS', ''))
+def ksAlias = env('HYDRA_KEY_ALIAS', 'hydra')
+def keyPass = env('HYDRA_KEY_PASSWORD', env('HYDRA_KEY_PASS', ksPass))
 def hasKeystore = ksPath && file(ksPath).exists()
+def wantsRelease = gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }
+if (wantsRelease && ksPath && !hasKeystore) {
+    // a mistyped path used to fall back to the debug key without a word; an APK signed that way can't update the real one
+    throw new GradleException("HYDRA release signing: the keystore file '${ksPath}' does not exist. Fix HYDRA_KEYSTORE_FILE (or HYDRA_KEYSTORE).")
+}
+if (wantsRelease && !hasKeystore) {
+    logger.warn("HYDRA: no release keystore set (HYDRA_KEYSTORE_FILE), so this release APK is signed with the DEBUG key. Phones that have an APK signed with the release key will refuse it as an update.")
+}
 
 android {
     namespace = "io.github.novaradian.hydra"
@@ -14,8 +32,8 @@ android {
         applicationId "io.github.novaradian.hydra"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode env('HYDRA_VERSION_CODE', '801').toInteger()
-        versionName env('HYDRA_VERSION_NAME', '0.8.1')
+        versionCode env('HYDRA_VERSION_CODE', '802').toInteger()
+        versionName env('HYDRA_VERSION_NAME', '0.8.2')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -27,9 +45,9 @@ android {
         release {
             if (hasKeystore) {
                 storeFile file(ksPath)
-                storePassword env('HYDRA_KEYSTORE_PASSWORD', '')
-                keyAlias env('HYDRA_KEY_ALIAS', '')
-                keyPassword env('HYDRA_KEY_PASSWORD', env('HYDRA_KEYSTORE_PASSWORD', ''))
+                storePassword ksPass
+                keyAlias ksAlias
+                keyPassword keyPass
             }
         }
     }

@@ -43,7 +43,7 @@ function compute(steps: any[], ctx: any) {
   return { ok: true as const, project: r.project as Project, data: r.data, sheets, problems: problemsOf(r.project, sheets) };
 }
 
-export function createPlan(steps: any[], ctx: { source?: string; label?: string } = {}) {
+export function newPlan(steps: any[], ctx: { source?: string; label?: string } = {}) {
   const p = live(); if (!p) fail('No project is open in HYDRA');
   const c = compute(steps, ctx); if (!c.ok) throw new AiError(c.error, c.details);
   const plan: Plan = { id: uid('plan'), label: ctx.label || 'AI change', source: ctx.source || 'ui', steps, created: new Date().toISOString(), projectId: p!.manifest.projectId,

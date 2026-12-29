@@ -26,3 +26,7 @@ mobile/node_modules/
 
 # Rust build output
 hydra-core/target/
+
+# 0.8.2: Android signing keys never go in the repository
+*.jks
+*.keystore

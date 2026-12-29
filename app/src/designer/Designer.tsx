@@ -258,7 +258,7 @@ function PartTile({ it, refId, svg, sel }: { it: any; refId: string; svg: string
 }
 // 0.8: one library panel on every sheet (every sheet takes every part): the Master library with its Hydraulic, Electric and
 // Pneumatic sections, then the Custom library (your Valve Creator valves and Symbol Sketcher parts), then the Imported
-// library (part libraries imported from a zip, e.g. a maker's or an EPLAN export). Search looks through all three.
+// library (part libraries imported from a zip, e.g. a maker's export). Search looks through all three.
 type LibEntry = { it: any; ref: string; sec: string; group: string; svg: () => string; std: boolean };
 const libShut = signal<Record<string, boolean>>({}); // the panel's open / closed sections, the same on every sheet
 const SECS: [string, string, string][] = [['M:hydraulic', 'Hydraulic', 'droplets'], ['M:electrical', 'Electric', 'zap'], ['M:pneumatic', 'Pneumatic', 'wind']];
@@ -302,7 +302,7 @@ export function PartsTab({ sh }: { sh: Sheet }) {
       {(!searching || cust.length > 0) && <div class="libblock" data-lib="custom"><div class="libtitle">{t('Custom library')}<span class="grow" /><Btn kind="tb" icon="git-fork" title={t('New Valve (Valve Creator)')} onClick={() => openTool('valve')} /><Btn kind="tb" icon="pen-tool" title={t('New Symbol (Symbol Sketcher)')} onClick={() => openTool('symbol')} /></div>
         {secHead('C', 'Your valves and components', 'package', cust.length)}{!isShut('C') && (cust.length ? groups(cust, 'C') : <p class="muted small pad">{t('Valves from the Valve Creator and symbols from the Symbol Sketcher appear here. Placed custom parts are copied into the project file.')}</p>)}</div>}
       {(!searching || imp.length > 0) && <div class="libblock" data-lib="imported"><div class="libtitle">{t('Imported library')}<span class="grow" /><Btn kind="tb" icon="package" title={t('Part libraries (import / remove library zips)')} onClick={() => S.openModal('packs')} /></div>
-        {secHead('I', 'Imported parts', 'download', imp.length)}{!isShut('I') && (imp.length ? groups(imp, 'I') : <p class="muted small pad">{t('Part libraries you import (a library zip, e.g. from a maker or an EPLAN export) appear here.')}</p>)}</div>}
+        {secHead('I', 'Imported parts', 'download', imp.length)}{!isShut('I') && (imp.length ? groups(imp, 'I') : <p class="muted small pad">{t('Part libraries you import (a library zip, e.g. from a maker) appear here.')}</p>)}</div>}
     </>}</div>
     <div class="pfoot muted">{t('click or drag onto the sheet · every sheet takes every part · R rotates while placing')}</div>
   </>;

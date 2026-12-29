@@ -197,7 +197,7 @@ function DesignerPrefsTab({ p, setP }: { p: S.Prefs; setP: (x: S.Prefs) => void 
     {ck('refHideSim', false, 'Hide reference lines during simulation', '')}
     {ck('refHidePrint', false, 'Hide reference lines when printing and exporting', 'PDF, SVG, PNG, DXF and print')}
     <h4 class="span2">{t('Cross-references')}</h4>
-    {ck('xrefText', true, 'Cross-reference text next to linked parts', 'the partner’s sheet and zone (EPLAN style, e.g. /2.3B); click it to go there')}
+    {ck('xrefText', true, 'Cross-reference text next to linked parts', 'the partner’s sheet and zone (e.g. /2.3B); click it to go there')}
   </div>;
 }
 

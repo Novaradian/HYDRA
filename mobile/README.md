@@ -31,19 +31,19 @@ When the run has a green tick, open it and scroll to **Artifacts**:
 
 | Artifact | What is inside |
 |---|---|
-| `HYDRA-android` | `HYDRA-0.8.1.apk`, the Android app |
-| `HYDRA-ios` | `HYDRA-0.8.1-ios-unsigned.ipa`, the iPhone app without an Apple signature |
+| `HYDRA-android` | `HYDRA-0.8.2.apk`, the Android app |
+| `HYDRA-ios` | `HYDRA-0.8.2-ios-unsigned.ipa`, the iPhone app without an Apple signature |
 
 Artifacts are kept for 90 days and need you to be signed in to GitHub.
 
 ### Make it a Release (download link for everyone)
 
 Create a release on GitHub (**Releases > Draft a new release**) with a new tag that starts with `v`, for example
-`v0.8.1`, and publish it. That starts this build, which attaches the APK and the iOS file to the release. The Windows build
+`v0.8.2`, and publish it. That starts this build, which attaches the APK and the iOS file to the release. The Windows build
 (`desktop.yml`) starts when the tag is pushed and attaches HYDRA.exe, the installer and the MSI; if those don't
 appear on the release, run **Build HYDRA (Windows)** from the Actions tab or push the tag with git
-(`git tag v0.8.1` then `git push origin v0.8.1`). The phone app takes its version
-number from the tag (`v0.8.1` gives version 0.8.1). If you reuse an existing tag, the new files are added to
+(`git tag v0.8.2` then `git push origin v0.8.2`). The phone app takes its version
+number from the tag (`v0.8.2` gives version 0.8.2). If you reuse an existing tag, the new files are added to
 that release.
 
 ## 3. Install on Android
@@ -77,6 +77,21 @@ Then on GitHub open **Settings > Secrets and variables > Actions > New repositor
 | `ANDROID_KEYSTORE_PASSWORD` | the keystore password |
 | `ANDROID_KEY_ALIAS` | `hydra` (the alias above) |
 | `ANDROID_KEY_PASSWORD` | the key password, if you gave a different one |
+
+To build a signed APK on your own PC with the same key, set these for the window (cmd shown) and build the release APK.
+`gradlew assembleDebug` always signs with the debug key, so it can't update an APK signed with the release key.
+
+```
+set HYDRA_KEYSTORE_FILE=D:\keys\hydra-release.jks
+set HYDRA_KEYSTORE_PASSWORD=your keystore password
+set HYDRA_KEY_ALIAS=hydra
+cd android && gradlew assembleRelease
+```
+
+The APK is `android/app/build/outputs/apk/release/app-release.apk`. `HYDRA_KEY_PASSWORD` is only needed when the key
+has its own password; `HYDRA_KEYSTORE`, `HYDRA_STORE_PASS` and `HYDRA_KEY_PASS` work as shorter names. If
+`HYDRA_KEYSTORE_FILE` points to a file that doesn't exist, the release build stops with an error instead of signing
+with the debug key. Never put the `.jks` file or the passwords in the repository (`.gitignore` leaves out `*.jks`).
 
 ## 4. iPhone and iPad
 
@@ -139,7 +154,7 @@ The phone layout also opens in a desktop browser: build the web app and open `HY
 
 ## Choices made for this build
 
-- App ID `io.github.novaradian.hydra`, name HYDRA, version 0.8.1 (code 801); a `v` tag sets both.
+- App ID `io.github.novaradian.hydra`, name HYDRA, version 0.8.2 (code 802); a `v` tag sets both.
 - Android 7.0+ (API 24), built for Android 16 (API 36). iOS 15+.
 - Without a signing secret, the APK is signed with a debug key so it still installs.
 - The app always uses the phone layout, on tablets too (turned sideways, the page buttons move to the left side).

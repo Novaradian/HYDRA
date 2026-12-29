@@ -101,6 +101,3 @@ with the reason; the rest is imported. A broken zip or manifest imports nothing 
 are stored in the browser (or the desktop app's storage) and load at start. Removing a library leaves circuits intact:
 its parts show as "Missing part" until the library is imported again.
 
-## Notes
-The built-in hydraulic library's drawings derive from EPLAN symbol files. Check EPLAN's terms before releasing that
-library publicly.

@@ -22,7 +22,7 @@ import { setCommands, registerProvider, push } from './session';
 import { demoProvider } from './demo';
 import { setExec } from './providers';
 import { SCHEMAS } from './schemas';
-import { createPlan, applyPlan, discardPlan, getPlan, planSummary, setPlanSim, markRequested, setRunner, type Plan } from './plans';
+import { newPlan, applyPlan, discardPlan, getPlan, planSummary, setPlanSim, markRequested, setRunner, type Plan } from './plans';
 
 export type Source = 'ui' | 'mcp' | 'cli' | 'api' | 'test';
 export type Perm = 'read' | 'approve' | 'free';
@@ -187,7 +187,7 @@ function proposeInner(steps: Step[], ctx: Ctx) {
   // pin the sheet now, so the plan means the same sheet whichever tab is open when it is applied
   const pinned = steps.map(s => ({ cmd: s.cmd, args: { ...(s.args || {}), sheet: findSheet(p, s.args?.sheet, fb).id } }));
   const label = 'AI: ' + (ctx.label || (steps.length === 1 ? defs[0].label?.(steps[0].args) || steps[0].cmd : `${steps.length} changes`));
-  return planSummary(createPlan(pinned, { source: ctx.source || 'ui', label }));
+  return planSummary(newPlan(pinned, { source: ctx.source || 'ui', label }));
 }
 export function propose(steps: Step[], ctx: Ctx = {}): Result {
   let r: Result; try { r = { ok: true, data: proposeInner(steps, ctx) }; } catch (e) { r = asResult(e); }

@@ -114,11 +114,39 @@ async function aiModels({ baseUrl }: any) {
   return list.map(m => m?.id ?? m?.name).filter((x: any) => typeof x === 'string').slice(0, 300);
 }
 
+// ---------- .hydra files opened from other apps (WhatsApp, Gmail, Drive, Files) ----------
+// 0.8.2: the Android VIEW intent (AndroidManifest.xml) hands a content:// address. App closed: App.getLaunchUrl() gives it
+// at startup and the app asks for it through hydra_startup_name / hydra_startup_read (like HYDRA.exe opened with a file).
+// App already open: the 'appUrlOpen' event; the file is read here and passed on as a 'hydra:open-file' event.
+const isFileUrl = (u: any) => typeof u === 'string' && /^(content|file):\/\//i.test(u);
+export function nameFromUrl(u: string): string {
+  let last = ''; try { last = decodeURIComponent(String(u).split(/[?#]/)[0].split('/').pop() || ''); } catch { last = ''; }
+  last = last.split(/[\\/:]/).pop() || ''; // some providers put a whole path in the last part
+  const clean = last.replace(/[^\p{L}\p{N} _\-.()+]+/gu, '_').slice(0, 120);
+  return /\.(hydra|json)$/i.test(clean) ? clean : 'Shared project.hydra'; // content:// addresses rarely carry a name
+}
+async function readUrl(url: string): Promise<ArrayBuffer> {
+  const r = await Filesystem.readFile({ path: url }); const d: any = r.data;
+  const u = typeof d === 'string' ? fromB64(d) : new Uint8Array(await (d as Blob).arrayBuffer());
+  return u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer;
+}
+const launchUrl: Promise<string | null> = Capacitor.isNativePlatform()
+  ? App.getLaunchUrl().then(r => isFileUrl(r?.url) ? r!.url : null).catch(() => null) : Promise.resolve(null);
+let launchTaken = false; // the launch file opens once, not again on every hydra_startup_name
+async function startupName() { const u = await launchUrl; return u && !launchTaken ? nameFromUrl(u) : null; }
+async function startupRead() { const u = await launchUrl; if (!u || launchTaken) throw 'no file'; launchTaken = true; return readUrl(u); }
+async function openUrlInApp(url: string) {
+  if (url === (await launchUrl) && !launchTaken) return; // the app is still starting and will open the launch file itself
+  const name = nameFromUrl(url);
+  try { const bytes = await readUrl(url); window.dispatchEvent(new CustomEvent('hydra:open-file', { detail: { name, bytes } })); }
+  catch (e) { window.dispatchEvent(new CustomEvent('hydra:open-file', { detail: { name, error: errText(e) } })); }
+}
+
 // ---------- command table ----------
 const COMMANDS: Record<string, (a: any, o?: any) => Promise<any>> = {
   hydra_info: hydraInfo, hydra_list: hydraList, hydra_read: hydraRead, hydra_write: hydraWrite, hydra_delete: hydraDelete,
   hydra_reveal: async () => { /* no file manager to open on a phone: the folder dialog offers Share instead */ },
-  hydra_startup_name: async () => null, hydra_startup_read: async () => { throw 'no file'; },
+  hydra_startup_name: startupName, hydra_startup_read: startupRead,
   ai_key_set: keySet, ai_key_has: keyHas, ai_key_delete: keyDelete, ai_api_chat: aiChat, ai_api_models: aiModels,
   ai_mcp_listen: async () => ({ listening: false }),
 };
@@ -138,7 +166,7 @@ async function haptic(kind: 'light' | 'medium' | 'heavy' = 'light') { try { awai
 /** full screen: hide or show the system status bar (the app hides its own bars) */
 async function fullscreen(on: boolean) { try { if (on) await StatusBar.hide(); else await StatusBar.show(); } catch { } }
 
-const bridge = { platform, invoke, share, haptic, fullscreen, version: '0.8.1' };
+const bridge = { platform, invoke, share, haptic, fullscreen, version: '0.8.2' };
 (window as any).HYDRA_NATIVE = bridge;
 
 // system integration: status bar, splash, Android back button
@@ -151,4 +179,7 @@ if (Capacitor.isNativePlatform()) {
     const ev = new CustomEvent('hydra:back', { cancelable: true }); window.dispatchEvent(ev);
     if (!ev.defaultPrevented) App.minimizeApp().catch(() => { });
   });
+  // 0.8.2: Android may close an app in the background; the app writes its recovery copy at once (see also visibilitychange)
+  App.addListener('pause', () => window.dispatchEvent(new Event('hydra:pause')));
+  App.addListener('appUrlOpen', (e: any) => { if (isFileUrl(e?.url)) openUrlInApp(e.url); });
 }

@@ -6,7 +6,7 @@ import * as I from 'lucide-preact';
 import { toasts } from '../store';
 import { UNITS, convert } from '../units';
 import { round } from '../util';
-import { t } from '../i18n';
+import { t, phoneWords } from '../i18n';
 
 const MAP: Record<string, any> = { sparkles: I.Sparkles, 'layout-template': I.LayoutTemplate, 'graduation-cap': I.GraduationCap, 'brain-circuit': I.BrainCircuit, 'arrow-left-right': I.ArrowLeftRight, send: I.SendHorizontal, lock: I.Lock, plug: I.Plug, bot: I.Bot, 'x-circle': I.CircleX, 'circle-alert': I.CircleAlert, 'list-checks': I.ListChecks, 'message-square': I.MessageSquare, 'move-right': I.MoveRight, 'sim-check': I.Check, 'sim-download': I.Download, 'mouse-pointer': I.MousePointer2, spline: I.Spline, 'git-commit-horizontal': I.GitCommitHorizontal, type: I.Type, 'square-dashed': I.SquareDashed, 'flip-horizontal': I.FlipHorizontal2, 'align-left': I.AlignStartVertical, 'align-right': I.AlignEndVertical, 'align-top': I.AlignStartHorizontal, 'align-bottom': I.AlignEndHorizontal, 'align-hcentre': I.AlignCenterHorizontal, 'align-vcentre': I.AlignCenterVertical, 'dist-h': I.AlignHorizontalDistributeCenter, 'dist-v': I.AlignVerticalDistributeCenter, 'corner-down-right': I.CornerDownRight, waypoints: I.Waypoints, route: I.Route, 'panel-bottom': I.PanelBottom, 'list-ordered': I.ListOrdered, tags: I.Tags, network: I.Network, 'circle-dot': I.CircleDot, replace: I.Replace, hash: I.Hash, 'triangle-alert': I.TriangleAlert, 'circle-check': I.CircleCheck, 'circle-x': I.CircleX, 'chevron-up': I.ChevronUp, 'file-code': I.FileCode, 'file-image': I.FileImage, 'file-spreadsheet': I.FileSpreadsheet, wind: I.Wind, activity: I.Activity, 'copy-plus': I.CopyPlus, 'corner-up-left': I.CornerUpLeft, eye: I.Eye, focus: I.Focus, 'panel-left-close': I.PanelLeftClose, 'panel-left-open': I.PanelLeftOpen, 'panel-right-close': I.PanelRightClose, 'panel-right-open': I.PanelRightOpen, 'square-plus': I.SquarePlus, 'step-forward': I.StepForward, 'wand-2': I.WandSparkles, 'minimize-2': I.Minimize2, 'eye-off': I.EyeOff, 'file-x': I.FileX, 'file-input': I.FileInput, 'image-off': I.ImageOff, 'search-x': I.SearchX,
   'octagon-x': I.OctagonX, variable: I.Variable, 'trending-up': I.TrendingUp, 'scroll-text': I.ScrollText, timer: I.Timer,
@@ -88,7 +88,7 @@ export function ContextMenuHost() {
   return <Popover anchor={{ x: c.x, y: c.y }} onClose={() => ctxMenu.value = null}><MenuList items={c.items} onDone={() => ctxMenu.value = null} /></Popover>;
 }
 export function Toasts() {
-  return <div class="toasts" role="status" aria-live="polite">{toasts.value.map(x => <div class={'toast ' + x.level}><Icon name={x.level === 'err' ? 'alert' : x.level === 'warn' ? 'alert' : x.level === 'ok' ? 'check-circle' : 'info'} size={14} />{x.text}</div>)}</div>;
+  return <div class="toasts" role="status" aria-live="polite">{toasts.value.map(x => <div class={'toast ' + x.level}><Icon name={x.level === 'err' ? 'alert' : x.level === 'warn' ? 'alert' : x.level === 'ok' ? 'check-circle' : 'info'} size={14} />{phoneWords(x.text)}</div>)}</div>; // 0.8.2: tap wording on the phone
 }
 export const Empty = ({ icon, title, children }: { icon: string; title: string; children?: ComponentChildren }) => <div class="empty"><Icon name={icon} size={26} /><b>{title}</b>{children}</div>;
 export const Badge = ({ kind, children }: { kind: 'ok' | 'warn' | 'err' | 'info'; children: ComponentChildren }) => <span class={'badge ' + kind}>{children}</span>;

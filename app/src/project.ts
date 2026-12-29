@@ -9,6 +9,7 @@ import { LX, srvHandle, plainHandle, liveHandle, listFiles, readFile, writeFile,
 import { promptDlg, openModal } from './store';
 import { project, dirty, fileHandle, prefs, settings, recents, checkpoints, autosaveState, toast, notify, confirmDlg, resetHistory, tabs, activeTab, selection, mkNode, busy, APP_VERSION, FORMAT_VERSION, docs, activeDoc, readOnly, stashActive, loadDoc, switchDoc, docProject, openSheetTab, firstFluidSheet, type Project } from './store';
 import { SAMPLES } from './symbols';
+import HYD from './library/packs/hydraulic.json';
 import type { UnitSystem } from './units';
 import { newProgram } from './plc/compile';
 import { produce } from 'immer';
@@ -87,8 +88,25 @@ export async function fromZip(data: Blob | ArrayBuffer): Promise<{ p: Project; m
   return migrate(raw);
 }
 // v1 files (earlier HYDRA packages) have no structure.json: rebuild the tree from circuits/programs
+// 0.8.2: the built-in hydraulic library's valve definitions have new ids (hyv_<symbol no.>, e.g. hyv_V11.5.1_22_01).
+// A saved project or project-local part that still carries an older id of the same symbol (<letters>_<symbol no.>)
+// gets the new id when it opens. The parts themselves are found by their part id (std:e_…), which did not change.
+let libValveIds: Set<string> | null = null;
+export function valveIdMap(id: string): string {
+  const m = /^([A-Za-z]+)_(V\d[\w.]*)$/.exec(id); if (!m || m[1] === 'hyv') return id;
+  if (!libValveIds) libValveIds = new Set((HYD as any).items.map((it: any) => it?.valve?.id).filter(Boolean));
+  const nu = 'hyv_' + m[2]; return libValveIds.has(nu) ? nu : id;
+}
+/** every string value in a saved project that is an old library valve id → its new id; returns how many were changed */
+export function mapOldValveIds(x: any): number {
+  let n = 0; const seen = new Set<any>();
+  const walk = (o: any) => { if (!o || typeof o !== 'object' || seen.has(o)) return; seen.add(o);
+    for (const k of Object.keys(o)) { const v = o[k]; if (typeof v === 'string') { if (v.length < 80 && v.includes('_V')) { const nv = valveIdMap(v); if (nv !== v) { o[k] = nv; n++; } } } else if (v && typeof v === 'object') walk(v); } };
+  walk(x); return n;
+}
 function migrate(raw: any): { p: Project; migrated: boolean } {
   const m = raw.manifest; let migrated = false;
+  mapOldValveIds(raw.circuits); mapOldValveIds(raw.library); // 0.8.2: renamed library valve ids (not a format upgrade, so no backup checkpoint)
   if (!m.formatVersion) m.formatVersion = 1;
   if (!m.projectId) m.projectId = uid('prj');
   if (!m.created) m.created = nowIso();
@@ -227,6 +245,22 @@ export async function openBlob(blob: Blob | ArrayBuffer, name: string, handle: a
   } catch (e: any) { notify(`Could not open ${name}: ${e?.message || e}`, 'err'); }
   finally { busy.value = null; }
 }
+/** 0.8.2: a file another app handed to the phone app (WhatsApp, Gmail, Drive, Files). Android offers HYDRA for any zip or
+ *  binary file, so check that it is a HYDRA project first and say so plainly when it is not. */
+export const NOT_HYDRA_MSG = 'This file is not a HYDRA project. HYDRA opens .hydra project files (and project .json exports).';
+export async function openSharedFile(data: Blob | ArrayBuffer, name: string) {
+  const blob = data instanceof Blob ? data : new Blob([data]); const base = String(name || 'Shared project').replace(/\.(hydra|json)$/i, '');
+  const head = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+  const isZip = head[0] === 0x50 && head[1] === 0x4B; // PK
+  let first = ''; if (!isZip) { const txt = (await blob.slice(0, 512).text()).replace(/^\uFEFF/, '').trimStart(); first = txt[0] || ''; }
+  if (isZip) {
+    let ok = false; try { const z = await JSZip.loadAsync(blob); ok = !!z.file('manifest.json'); } catch { ok = false; }
+    if (!ok) { notify(NOT_HYDRA_MSG, 'err'); return false; }
+    await openBlob(blob, base + '.hydra', null); return true;
+  }
+  if (first === '{') { await openBlob(blob, base + '.json', null); return true; } // openBlob reads it as JSON by the name
+  notify(NOT_HYDRA_MSG, 'err'); return false;
+}
 export async function openProject() {
   if (LX.value) { openModal('projFolder'); return; }
   return openFromDisk();
@@ -255,9 +289,11 @@ export async function exportJson() { const p = project.value; if (!p) return; do
 
 // ---------- autosave recovery ----------
 let timer: any = null;
-export function startAutosave() {
-  clearInterval(timer);
-  timer = setInterval(async () => {
+let flushing: Promise<void> | null = null;
+/** 0.8.2: write the recovery copy of every project with unsaved changes now (the autosave timer calls it; so does the app going to the background) */
+export function flushAutosave(): Promise<void> {
+  if (flushing) return flushing; // one write at a time: a 'hidden' event during the timer's write waits for it
+  flushing = (async () => {
     stashActive();
     for (const d of docs.value) {
       if (!d.dirty) continue;
@@ -265,7 +301,17 @@ export function startAutosave() {
         let where = 'Recovery copy'; if (LX.value && !d.readOnly) { try { await writeFile('autosave', autosaveName(d.project), blob); where = 'Autosaved'; } catch { } }
         if (d.key === activeDoc.value) autosaveState.value = { text: `${where} ${fmtTime(nowIso())}`, when: nowIso() }; } catch (e) { console.warn(e); }
     }
-  }, Math.max(15, prefs.value.autosaveSec) * 1000);
+  })().finally(() => { flushing = null; });
+  return flushing;
+}
+let bgHooked = false;
+export function startAutosave() {
+  clearInterval(timer);
+  timer = setInterval(() => { flushAutosave(); }, Math.max(15, prefs.value.autosaveSec) * 1000);
+  if (!bgHooked) { bgHooked = true; // 0.8.2: Android can close an app in the background, so don't wait for the timer
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAutosave(); });
+    window.addEventListener('hydra:pause', () => { flushAutosave(); }); // phone app: Capacitor App 'pause' (mobile/src/native.ts)
+  }
 }
 /** HYDRA.bat: the autosave file of a project in Documents\HYDRA\autosave */
 export const autosaveName = (p: Project) => safeName(`${slug(p.manifest.name)}-${String(p.manifest.projectId).replace(/\W/g, '').slice(-6)}.hydra`);

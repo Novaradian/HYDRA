@@ -17,7 +17,7 @@ import { pins } from './designer/state';
 import { ContextMenuHost, Toasts } from './ui/common';
 import { startValveRenderer, closeToolWindows } from './tools';
 import { refreshRecents, startAutosave, loadDirHandle } from './project';
-import { setLanguage } from './i18n';
+import { setLanguage, setTouchWords } from './i18n';
 import { initLauncher } from './launcher';
 import { applyTheme } from './theme';
 import { AiHost } from './ai/Panel';
@@ -68,6 +68,7 @@ async function boot() {
   await loadDirHandle();
   await (await import('./designer/state')).loadPins();
   setLanguage(S.prefs.value.language);
+  setTouchWords(wantPhone()); // 0.8.2: phone layout says tap / long-press, the desktop keeps click / right-click
   effect(applyAppearance);
   render(wantPhone() ? <PhoneApp /> : <App />, document.getElementById('app')!); // phone app and small touch screens: phone UI v2
   cmds.bindKeys();
@@ -80,8 +81,13 @@ async function boot() {
   // a designer tab belongs to one project: showing it makes that project the active document
   effect(() => { const id = S.activeTab.value; const tb = S.tabs.peek().find(t => t.id === id); if (tb?.docKey && tb.docKey !== S.activeDoc.peek()) S.switchDoc(tb.docKey); });
   window.addEventListener('pagehide', () => closeToolWindows()); // pagehide: 'unload' is blocked on http (HYDRA.bat)
-  // 0.8: no 'Recover unsaved work?' box at startup; recovery copies stay and are opened from File › Recover Unsaved Work
-  import('./launcher').then(async L => { const f = await L.startupFile(); if (f) (await import('./project')).openBlob(f.blob, f.name, null); }); // HYDRA.exe opened with a .hydra file
+  // 0.8: no 'Recover unsaved work?' box at startup on the desktop; recovery copies stay and are opened from File › Recover Unsaved Work.
+  // 0.8.2: the phone has no File menu, so the phone app offers them once at startup (More › Project › Recover unsaved work after that)
+  if (wantPhone()) setTimeout(async () => { const Pj = await import('./project'); if (await Pj.recoveryCount()) Pj.checkRecovery(); }, 800);
+  import('./launcher').then(async L => { const f = await L.startupFile(); if (!f) return; const Pj = await import('./project'); if (isPhone()) Pj.openSharedFile(f.blob, f.name); else Pj.openBlob(f.blob, f.name, null); }); // HYDRA.exe opened with a .hydra file; 0.8.2: the phone app opened from a file in another app
+  // 0.8.2: the phone app is already open and another app hands it a file (mobile/src/native.ts, 'appUrlOpen')
+  window.addEventListener('hydra:open-file', async (e: any) => { const d = e?.detail || {}; const Pj = await import('./project');
+    if (d.error || !d.bytes) { S.notify(`Could not read the file from the other app: ${d.error || 'no data'}`, 'err'); return; } Pj.openSharedFile(d.bytes, d.name || 'Shared project.hydra'); });
   (window as any).HYDRA = { S, cmds, launcher: await import('./launcher'), theme: await import('./theme'), machines: await import('./machines/index'), plc: { state: await import('./plc/state'), compile: await import('./plc/compile'), signals: await import('./plc/signals'), blocks: await import('./plc/blocks'), runtime: await import('./plc/runtime'), link: await import('./plc/link'), panel: await import('./plc/panel/Panel'), pmodel: await import('./plc/panel/model'), prt: await import('./plc/panel/rt'), lc: await import('./plc/LogicCoder') }, Pj: await import('./project'), version: S.APP_VERSION, actions: await import('./actions'), symbols: await import('./symbols'), designer: { st: await import('./designer/state'), model: await import('./designer/model'), elec: await import('./designer/elec'), render: await import('./designer/render'), geom: await import('./designer/geom'), exports: await import('./designer/exports'), sim: await import('./designer/sim'), asm: await import('./designer/asm'), canvas: await import('./designer/Canvas'), tpl: await import('./designer/templates') }, ai: await import('./ai/api') };
 }
 boot();

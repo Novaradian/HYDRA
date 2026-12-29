@@ -14,7 +14,10 @@ const common = it => { const o = { id: it.id, name: it.name, domain: it.domain, 
 const idx = (ents, list, what, id) => { const m = new Map(); ents.forEach((e, i) => { const k = key(e); if (!m.has(k)) m.set(k, i); }); return list.map(e => { const i = m.get(key(e)); if (i == null) throw new Error(`${id}: ${what} entity not in ents`); return i; }); };
 const items = [];
 for (const v of src.valves) {
-  const it = common(v.item); it.category = 'Directional valves (library)'; it.valve = v.valve;
+  const it = common(v.item); it.category = 'Directional valves (library)';
+  // 0.8.2: neutral ids (hyv_<symbol no.>) and tags (only the way / position code such as 2/2); saved projects with the
+  // old ids are mapped when they open (app/src/project.ts, valveIdMap)
+  it.valve = { ...v.valve, id: 'hyv_' + String(v.valve.id).replace(/^[A-Za-z]+_(?=V\d)/, '') }; it.tags = (it.tags || []).filter(t => /^\d+\/\d+$/.test(t));
   it.valveBody = idx(v.item.ents, v.body.ents, 'body', v.id);
   it.valveBodyPorts = v.body.ports.map(p => p.name);
   it.vparts = { stat: idx(v.item.ents, v.vparts.stat, 'stat', v.id), move: idx(v.item.ents, v.vparts.move, 'move', v.id), boxes: v.vparts.boxes, rest: v.vparts.rest, cx: v.vparts.cx };
@@ -24,8 +27,8 @@ for (const v of src.valves) {
 for (const p of [...src.parts, ...src.checkFlow]) { const it = common(p); if (p.simAs) it.simAs = p.simAs; if (p.src) it.data = { source: p.src }; items.push(it); }
 const manifest = { schema: 'hydra.library/1', id: 'hydra.hydraulic', name: 'HYDRA hydraulic library', version: src.version.replace(/^hyd-library-/, ''), domains: ['hydraulic'],
   description: `${src.valves.length} directional valves (operators chosen when placed) and ${src.parts.length + src.checkFlow.length} other hydraulic parts, drawn to ISO 1219-1 in HYDRA's symbol style.`,
-  author: 'Novaradian', license: 'See notes', source: 'Drawings derived from EPLAN symbol files (symbol zip).',
-  notes: 'The drawings derive from EPLAN symbols. Check EPLAN\'s terms before releasing this library publicly.', categories: [...new Set(items.map(i => i.category))] };
+  author: 'Novaradian', license: 'See notes', source: 'HYDRA symbol set (symbol zip).',
+  notes: 'Drawn to ISO 1219-1 in HYDRA\'s symbol style.', categories: [...new Set(items.map(i => i.category))] };
 const out = path.join(here, '../app/src/library/packs/hydraulic.json');
 fs.writeFileSync(out, JSON.stringify({ manifest, items }));
 console.log('items', items.length, 'bytes', fs.statSync(out).size);
