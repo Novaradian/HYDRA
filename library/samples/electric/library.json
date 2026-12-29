@@ -1,0 +1,492 @@
+{
+ "items": [
+  {
+   "id": "smp.e_prox_m12",
+   "name": "Inductive sensor M12, PNP NO, 4 mm (sample)",
+   "domain": "electrical",
+   "category": "Sample electrical parts",
+   "cls": "sensor",
+   "simAs": "e_prox",
+   "letter": "B",
+   "standard": "IEC 60617",
+   "tags": [
+    "proximity",
+    "M12",
+    "PNP",
+    "sample"
+   ],
+   "template": "sensor",
+   "ents": [
+    {
+     "type": "rect",
+     "x": -7,
+     "y": -7,
+     "w": 14,
+     "h": 14
+    },
+    {
+     "type": "poly",
+     "pts": [
+      [
+       0,
+       4
+      ],
+      [
+       4,
+       0
+      ],
+      [
+       0,
+       -4
+      ],
+      [
+       -4,
+       0
+      ]
+     ],
+     "closed": true
+    },
+    {
+     "type": "text",
+     "x": -4.5,
+     "y": -6.2,
+     "s": "M12",
+     "h": 2.4
+    },
+    {
+     "type": "line",
+     "x1": -4,
+     "y1": 7,
+     "x2": -4,
+     "y2": 12
+    },
+    {
+     "type": "line",
+     "x1": 0,
+     "y1": 7,
+     "x2": 0,
+     "y2": 12
+    },
+    {
+     "type": "line",
+     "x1": 4,
+     "y1": 7,
+     "x2": 4,
+     "y2": 12
+    }
+   ],
+   "ports": [
+    {
+     "name": "BN",
+     "x": -4,
+     "y": 12,
+     "or": 90,
+     "role": "power",
+     "domain": "electrical",
+     "dir": "bi"
+    },
+    {
+     "name": "BK",
+     "x": 0,
+     "y": 12,
+     "or": 90,
+     "role": "signal",
+     "domain": "electrical",
+     "dir": "out"
+    },
+    {
+     "name": "BU",
+     "x": 4,
+     "y": 12,
+     "or": 90,
+     "role": "power",
+     "domain": "electrical",
+     "dir": "bi"
+    }
+   ],
+   "specs": [
+    {
+     "key": "sn",
+     "label": "Sensing distance",
+     "qty": "length",
+     "value": 4,
+     "unit": "mm"
+    },
+    {
+     "key": "u",
+     "label": "Supply",
+     "qty": "voltage",
+     "value": 24,
+     "unit": "V"
+    }
+   ],
+   "fields": [
+    {
+     "key": "conn",
+     "label": "Connection",
+     "qty": "none",
+     "def": "M12 plug, 4 pin",
+     "options": [
+      "M12 plug, 4 pin",
+      "2 m cable"
+     ]
+    }
+   ],
+   "data": {
+    "catalogue": "Sample-IND-M12",
+    "wires": {
+     "BN": "brown +24 V",
+     "BK": "black output",
+     "BU": "blue 0 V"
+    }
+   }
+  },
+  {
+   "id": "smp.e_lamp_green",
+   "name": "Indicator lamp, green, 24 V LED (sample)",
+   "domain": "electrical",
+   "category": "Sample electrical parts",
+   "cls": "lamp",
+   "simAs": "e_lamp",
+   "letter": "P",
+   "standard": "IEC 60617",
+   "tags": [
+    "lamp",
+    "green",
+    "sample"
+   ],
+   "template": "load",
+   "ents": [
+    {
+     "type": "circle",
+     "cx": 0,
+     "cy": 0,
+     "r": 5
+    },
+    {
+     "type": "line",
+     "x1": -3.5,
+     "y1": -3.5,
+     "x2": 3.5,
+     "y2": 3.5
+    },
+    {
+     "type": "line",
+     "x1": -3.5,
+     "y1": 3.5,
+     "x2": 3.5,
+     "y2": -3.5
+    },
+    {
+     "type": "line",
+     "x1": 0,
+     "y1": 5,
+     "x2": 0,
+     "y2": 10
+    },
+    {
+     "type": "line",
+     "x1": 0,
+     "y1": -5,
+     "x2": 0,
+     "y2": -10
+    },
+    {
+     "type": "text",
+     "x": 6,
+     "y": 1,
+     "s": "GN",
+     "h": 2.4
+    }
+   ],
+   "ports": [
+    {
+     "name": "X1",
+     "x": 0,
+     "y": 10,
+     "or": 90,
+     "role": "power",
+     "domain": "electrical",
+     "dir": "bi"
+    },
+    {
+     "name": "X2",
+     "x": 0,
+     "y": -10,
+     "or": 270,
+     "role": "power",
+     "domain": "electrical",
+     "dir": "bi"
+    }
+   ],
+   "specs": [
+    {
+     "key": "u",
+     "label": "Voltage",
+     "qty": "voltage",
+     "value": 24,
+     "unit": "V"
+    },
+    {
+     "key": "col",
+     "label": "Colour",
+     "qty": "none",
+     "value": "Green"
+    }
+   ]
+  },
+  {
+   "id": "smp.e_valve_coil",
+   "name": "Valve solenoid coil, 24 V DC, 2.5 W (sample)",
+   "domain": "electrical",
+   "category": "Sample electrical parts",
+   "cls": "coil",
+   "simAs": "e_sol",
+   "letter": "Y",
+   "standard": "IEC 60617",
+   "tags": [
+    "coil",
+    "solenoid",
+    "sample"
+   ],
+   "template": "load",
+   "ents": [
+    {
+     "type": "rect",
+     "x": -5,
+     "y": -4,
+     "w": 10,
+     "h": 8
+    },
+    {
+     "type": "line",
+     "x1": -5,
+     "y1": -4,
+     "x2": 5,
+     "y2": 4
+    },
+    {
+     "type": "line",
+     "x1": 0,
+     "y1": 4,
+     "x2": 0,
+     "y2": 10
+    },
+    {
+     "type": "line",
+     "x1": 0,
+     "y1": -4,
+     "x2": 0,
+     "y2": -10
+    }
+   ],
+   "ports": [
+    {
+     "name": "1",
+     "x": 0,
+     "y": 10,
+     "or": 90,
+     "role": "power",
+     "domain": "electrical",
+     "dir": "bi"
+    },
+    {
+     "name": "2",
+     "x": 0,
+     "y": -10,
+     "or": 270,
+     "role": "power",
+     "domain": "electrical",
+     "dir": "bi"
+    }
+   ],
+   "specs": [
+    {
+     "key": "u",
+     "label": "Coil voltage",
+     "qty": "voltage",
+     "value": 24,
+     "unit": "V"
+    },
+    {
+     "key": "p",
+     "label": "Power",
+     "qty": "power",
+     "value": 2.5,
+     "unit": "W"
+    }
+   ],
+   "fields": [
+    {
+     "key": "led",
+     "label": "LED in plug",
+     "qty": "none",
+     "def": "Yes",
+     "options": [
+      "Yes",
+      "No"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "smp.e_limit_roller",
+   "name": "Limit switch, roller lever, 1 NO (sample)",
+   "domain": "electrical",
+   "category": "Sample electrical parts",
+   "cls": "sensor",
+   "simAs": "e_limit",
+   "letter": "S",
+   "standard": "IEC 60617",
+   "tags": [
+    "limit switch",
+    "roller",
+    "sample"
+   ],
+   "template": "sensor",
+   "ents": [
+    {
+     "type": "line",
+     "x1": 0,
+     "y1": 10,
+     "x2": 0,
+     "y2": 4
+    },
+    {
+     "type": "line",
+     "x1": 0,
+     "y1": 4,
+     "x2": -5,
+     "y2": -4
+    },
+    {
+     "type": "line",
+     "x1": 0,
+     "y1": -10,
+     "x2": 0,
+     "y2": -4
+    },
+    {
+     "type": "circle",
+     "cx": -7,
+     "cy": -2,
+     "r": 1.6
+    },
+    {
+     "type": "line",
+     "x1": -5.6,
+     "y1": -1,
+     "x2": -3,
+     "y2": 1
+    }
+   ],
+   "ports": [
+    {
+     "name": "13",
+     "x": 0,
+     "y": 10,
+     "or": 90,
+     "role": "signal",
+     "domain": "electrical",
+     "dir": "bi"
+    },
+    {
+     "name": "14",
+     "x": 0,
+     "y": -10,
+     "or": 270,
+     "role": "signal",
+     "domain": "electrical",
+     "dir": "bi"
+    }
+   ],
+   "specs": []
+  },
+  {
+   "id": "smp.e_terminal_box",
+   "name": "Junction box, 4 terminals (sample)",
+   "domain": "electrical",
+   "category": "Sample electrical parts",
+   "cls": "junction",
+   "letter": "X",
+   "standard": "IEC 60617",
+   "tags": [
+    "junction box",
+    "sample"
+   ],
+   "template": "passive",
+   "ents": [
+    {
+     "type": "rect",
+     "x": -12,
+     "y": -6,
+     "w": 24,
+     "h": 12
+    },
+    {
+     "type": "circle",
+     "cx": -6,
+     "cy": 0,
+     "r": 1.2
+    },
+    {
+     "type": "circle",
+     "cx": -2,
+     "cy": 0,
+     "r": 1.2
+    },
+    {
+     "type": "circle",
+     "cx": 2,
+     "cy": 0,
+     "r": 1.2
+    },
+    {
+     "type": "circle",
+     "cx": 6,
+     "cy": 0,
+     "r": 1.2
+    }
+   ],
+   "ports": [
+    {
+     "name": "1",
+     "x": -6,
+     "y": 6,
+     "or": 90,
+     "role": "power",
+     "domain": "electrical",
+     "dir": "bi"
+    },
+    {
+     "name": "2",
+     "x": -2,
+     "y": 6,
+     "or": 90,
+     "role": "power",
+     "domain": "electrical",
+     "dir": "bi"
+    },
+    {
+     "name": "3",
+     "x": 2,
+     "y": 6,
+     "or": 90,
+     "role": "power",
+     "domain": "electrical",
+     "dir": "bi"
+    },
+    {
+     "name": "4",
+     "x": 6,
+     "y": 6,
+     "or": 90,
+     "role": "power",
+     "domain": "electrical",
+     "dir": "bi"
+    }
+   ],
+   "specs": []
+  }
+ ]
+}

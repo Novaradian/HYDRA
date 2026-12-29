@@ -1,0 +1,106 @@
+{
+ "x2": {
+  "flagged": 0.0,
+  "byQuantity": {}
+ },
+ "x0.5": {
+  "flagged": 0.0,
+  "byQuantity": {}
+ },
+ "x5": {
+  "flagged": 0.002,
+  "byQuantity": {
+   "pressure": "1/166"
+  }
+ },
+ "x0.2": {
+  "flagged": 0.0,
+  "byQuantity": {}
+ },
+ "x10": {
+  "flagged": 0.009,
+  "byQuantity": {
+   "pressure": "4/166"
+  }
+ },
+ "x0.1": {
+  "flagged": 0.0,
+  "byQuantity": {}
+ },
+ "x30": {
+  "flagged": 0.252,
+  "byQuantity": {
+   "pressure": "109/166",
+   "rotation": "3/3"
+  }
+ },
+ "x0.0333": {
+  "flagged": 0.366,
+  "byQuantity": {
+   "pressure": "155/166",
+   "length": "2/17",
+   "rotation": "3/3",
+   "none": "3/16"
+  }
+ },
+ "x100": {
+  "flagged": 0.411,
+  "byQuantity": {
+   "pressure": "166/166",
+   "length": "9/17",
+   "current": "2/2",
+   "rotation": "3/3",
+   "none": "3/16"
+  }
+ },
+ "x0.01": {
+  "flagged": 0.485,
+  "byQuantity": {
+   "pressure": "166/166",
+   "flow": "21/115",
+   "volume": "2/8",
+   "length": "17/17",
+   "current": "2/2",
+   "displacement": "1/1",
+   "mass": "1/11",
+   "rotation": "3/3",
+   "none": "3/16"
+  }
+ },
+ "x1e+03": {
+  "flagged": 1.0,
+  "byQuantity": {
+   "pressure": "166/166",
+   "flow": "115/115",
+   "volume": "8/8",
+   "time": "55/55",
+   "length": "17/17",
+   "current": "2/2",
+   "displacement": "1/1",
+   "torque": "2/2",
+   "mass": "11/11",
+   "rotation": "3/3",
+   "force": "7/7",
+   "none": "16/16",
+   "power": "42/42"
+  }
+ },
+ "x0.001": {
+  "flagged": 1.0,
+  "byQuantity": {
+   "pressure": "166/166",
+   "flow": "115/115",
+   "volume": "8/8",
+   "time": "55/55",
+   "length": "17/17",
+   "current": "2/2",
+   "displacement": "1/1",
+   "torque": "2/2",
+   "mass": "11/11",
+   "rotation": "3/3",
+   "force": "7/7",
+   "none": "16/16",
+   "power": "42/42"
+  }
+ }
+}

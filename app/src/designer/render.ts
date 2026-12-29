@@ -1,8 +1,12 @@
 // SVG string builders shared by the canvas (static layers) and every export (SVG, PNG, PDF, DXF, print).
 import { geomOf, xfAttr, xfBB, xfPoint, INK, isConn, type Geom } from './geom';
 import { frameSvg, livePts, ptsD, LINE, ENCL_DASH, worldOf, viewOf, isInfinite, keyValues, r2, type Sheet, type Comp } from './model';
+import * as LT from './linetypes';
 import { overlaySvg, isElec } from './elec';
+import { hasElecContent } from './mixed';
 import * as S from '../store';
+import * as RL from './ruler';
+import { xrefSvg } from './linkref';
 
 const escX = (s: any) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export type Fmt = (q: string, v: number) => string;
@@ -35,12 +39,14 @@ export function sheetBody(sh: Sheet, o: { fmt: Fmt; pdf?: boolean; layers?: bool
   const fonts = o.pdf ? PDF_FONTS : FONTS; const L = (name: string, body: string) => o.layers === false ? body : `<g data-layer="${name}">${body}</g>`;
   let b = '';
   b += L('ENCLOSURE', sh.enclosures.map(e => `<rect x="${r2(e.x)}" y="${r2(e.y)}" width="${r2(e.w)}" height="${r2(e.h)}" fill="none" stroke="${INK}" stroke-width="0.35" stroke-dasharray="${ENCL_DASH}"/>` + (e.label ? `<text x="${r2(e.x + 2)}" y="${r2(e.y + 5)}" font-size="3" fill="${INK}" font-family="${fonts.ui}">${escX(e.label)}</text>` : '')).join(''));
-  (isElec(sh) ? ['wire', 'power', 'pe'] : ['work', 'pilot', 'drain']).forEach(k => { b += L(k.toUpperCase(), sh.pipes.filter(p => p.kind === k).map(p => `<path d="${ptsD(livePts(sh, p))}" ${pipeAttrs(k)}/>`).join('')); });
+  const lc = LT.lineColorPrefs();
+  const mx = !isElec(sh) && hasElecContent(sh); // 0.8: a mixed sheet draws its fluid lines and its wires
+  (isElec(sh) ? ['wire', 'power', 'pe'] : mx ? ['work', 'pilot', 'drain', 'wire', 'power', 'pe'] : ['work', 'pilot', 'drain']).forEach(k => { b += L(k.toUpperCase(), sh.pipes.filter(p => p.kind === k).map(p => `<path d="${ptsD(livePts(sh, p))}" ${pipeAttrs(k, LT.lineColor(sh, p, lc, true) || INK)}/>`).join('')); });
   const deg = junctionDegree(sh);
   b += L('JUNCTION', sh.junctions.filter(j => (deg.get(j.id) || 0) >= 3).map(j => `<circle cx="${r2(j.x)}" cy="${r2(j.y)}" r="1" fill="${INK}"/>`).join(''));
   b += L('PARTS', sh.components.map(c => { let inner = geomOf(c.ref).inner; if (o.pdf) inner = pdfFonts(inner); return `<g transform="${xfAttr(c)}">${inner}</g>`; }).join(''));
   b += L('TAGS', sh.components.map(c => labelSvg(c, geomOf(c.ref), o.fmt, INK, fonts)).join(''));
-  if (isElec(sh)) b += L('XREF', o.pdf ? pdfFonts(overlaySvg(sh, S.project.value)) : overlaySvg(sh, S.project.value));
+  if (isElec(sh) || mx) b += L('XREF', o.pdf ? pdfFonts(overlaySvg(sh, S.project.value)) : overlaySvg(sh, S.project.value));
   b += L('TEXT', sh.texts.map(t => `<text x="${r2(t.x)}" y="${r2(t.y)}" font-size="${t.h}" fill="${INK}" font-family="${fonts.ui}">${escX(t.s)}</text>`).join(''));
   return b;
 }
@@ -52,9 +58,11 @@ export function sheetSvg(sh: Sheet, o: { sheetNo: number; sheets: number; projec
   const [vx, vy, W, H] = inf ? viewOf(sh) : [0, 0, ...worldOf(sh)];
   const fonts = o.pdf ? PDF_FONTS : FONTS;
   let b = '';
-  if (o.frame !== false && !inf) b += `<g data-layer="FRAME">${frameSvg(sh, { sheetNo: o.sheetNo, sheets: o.sheets, project: o.project, units: o.units, fontUi: fonts.ui, fontMono: fonts.mono }).svg}</g>`;
+  if (o.frame !== false && !inf) b += `<g data-layer="FRAME">${frameSvg(sh, { sheetNo: o.sheetNo, sheets: o.sheets, project: o.project, units: o.units, fontUi: fonts.ui, fontMono: fonts.mono, zones: RL.frameZones(S.project.value, sh) }).svg}</g>`;
   else b += `<rect x="${vx}" y="${vy}" width="${W}" height="${H}" fill="#fff"/>`;
   b += sheetBody(sh, { fmt: o.fmt, pdf: o.pdf });
+  // reference lines (unless Preferences › Designer hides them when printing) and EPLAN-style cross-reference text; connector blockers never print
+  const pr = S.project.value; if (pr?.circuits?.[sh.id]) { b += RL.exportLinesSvg(pr, sh, [vx, vy, W, H], fonts.ui); if (RL.dprefs().xrefText) { const x = xrefSvg(pr, sh, fonts.mono); if (x) b += `<g data-layer="XREF">${x}</g>`; } }
   const style = o.fontCss ? `<style>${o.fontCss}</style>` : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${r2(W / s)}mm" height="${r2(H / s)}mm" viewBox="${vx} ${vy} ${r2(W)} ${r2(H)}"><title>${escX(sh.name)}</title>${style}${b}</svg>`;
 }

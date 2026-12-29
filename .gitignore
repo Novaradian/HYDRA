@@ -19,3 +19,10 @@ __pycache__/
 *.log
 Thumbs.db
 .DS_Store
+
+# phone app (mobile/): built web content and native build output
+mobile/www/
+mobile/node_modules/
+
+# Rust build output
+hydra-core/target/

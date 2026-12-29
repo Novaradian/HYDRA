@@ -1,7 +1,7 @@
 // AI command layer — runs the simulation without the UI and returns a short summary (never time series).
-// The solver is built with exactly the options the Simulate button uses (designer/sim.ts simStart); it only reads.
+// The engine is built with exactly the options the Simulate button uses (engine/run.ts simStart); it only reads.
 import * as S from '../store';
-import { Sim } from '../designer/sim';
+import { Sim, ENGINE } from '../designer/sim';
 import { posLetters, valvePositions, valveRest } from '../designer/geom';
 import type { Project } from '../store';
 import { fail, readSheet, FLUID, rn } from './core';
@@ -13,7 +13,10 @@ export function simSummary(p0: Project, sheetRef: string | undefined, fallback: 
   const { p, sh } = readSheet(p0, sheetRef, fallback);
   if (!FLUID.has(sh.type)) fail(`Sheet "${sh.name}" is ${sh.type} — only hydraulic and pneumatic sheets are simulated`);
   const so = S.settings.value.solver as any;
-  const sim = new Sim(p, sh.id, { beta: 1.4e9, rho: so.density || 870, pilotAuto: so.pilotAuto !== false, dt: so.simDt ? so.simDt / 1000 : undefined });
+  const opts = { beta: 1.4e9, rho: so.density || 870, pilotAuto: so.pilotAuto !== false, dt: so.simDt ? so.simDt / 1000 : undefined };
+  // same engine as the Simulate button (hydra-core, the only one); it loads asynchronously, so a first call may have to wait for it
+  if (!ENGINE.ready()) { if (!ENGINE.pending) { ENGINE.pending = true; ENGINE.load().then(() => { ENGINE.pending = false; }); } fail(ENGINE.error() ? `The hydra-core engine could not load (${ENGINE.error()})` : 'The hydra-core engine is still loading: try again in a moment'); }
+  const sim: Sim = ENGINE.make(p, sh.id, opts, so);
   if (!sim.els.length) fail('Nothing to simulate on this sheet');
   // valve switching events: position letter (a, 0, b …) or "rest"
   const evs = events.map(e => {
@@ -41,10 +44,10 @@ export function simSummary(p0: Project, sheetRef: string | undefined, fallback: 
     if (k % 5 === 0) { sim.measure(); sim.alerts.forEach((tx, key) => warns.set(key, tx)); }
     if (performance.now() - t0 > wallMs) { stopped = `stopped at ${rn(sim.t, 2)} s (time limit)`; break; }
   }
-  sim.measure(); sim.alerts.forEach((tx, key) => warns.set(key, tx));
+  sim.measure(); sim.alerts.forEach((tx, key) => warns.set(key, tx)); try { sim.destroy(); } catch { /* already gone */ }
   const hyd = sh.type !== 'pneumatic';
   return {
-    sheet: sh.name, t: rn(sim.t, 3), ...(stopped ? { note: stopped } : {}),
+    sheet: sh.name, engine: 'hydra-core', t: rn(sim.t, 3), ...(stopped ? { note: stopped } : {}),
     peak_bar: rn(sim.pmaxSeen / BAR, 1),
     actuators: acts.map(a => { const tr = track.get(a.tag)!; const st = a.state || {}; return { tag: a.tag, end: tr.seat > 0 ? 'extended' : tr.seat < 0 ? 'retracted' : 'between',
       ...(a.rot ? { pos_deg: rn((st.x || 0) * 180 / Math.PI, 1), vmax_rpm: rn(tr.vmax * 30 / Math.PI, 0) } : { pos_mm: rn((st.x || 0) * 1000, 1), vmax_mm_s: rn(tr.vmax * 1000, 0) }),

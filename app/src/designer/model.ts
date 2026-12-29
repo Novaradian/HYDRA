@@ -2,18 +2,23 @@
 // rule check and parts list. Pure functions over a sheet object so they work on project data and on Immer drafts.
 import Graph from 'graphology';
 import { connectedComponents } from 'graphology-components';
-import { geomOf, portWorld, xfBB, hasSolenoid, mediumOf, NEUTRAL, LETTER_NAME, INK, isConn, isAsm, splitRef, type Geom, type PortG } from './geom';
+import { geomOf, simId, portWorld, xfBB, hasSolenoid, mediumOf, NEUTRAL, LETTER_NAME, INK, isConn, isAsm, splitRef, type Geom, type PortG } from './geom';
 import { defaults } from './fields';
 import { uid } from '../util';
+import { fluidView, isElecComp, isWireKind } from './mixed';
 
 export type End = { c: string; p: string } | { j: string } | null;
-export type Comp = { id: string; ref: string; tag: string; x: number; y: number; rot: number; mirror?: boolean; values?: Record<string, any>; desc?: string; labelPos?: 'right' | 'left' | 'top' | 'bottom' | 'hidden'; circuit?: number };
-export type Pipe = { id: string; kind: 'work' | 'pilot' | 'drain' | 'wire' | 'power' | 'pe'; a: End; b: End; pts: number[][]; size?: string; len?: number; wno?: string };
+export type Comp = { id: string; ref: string; tag: string; x: number; y: number; rot: number; mirror?: boolean; values?: Record<string, any>; desc?: string; labelPos?: 'right' | 'left' | 'top' | 'bottom' | 'hidden'; circuit?: number; pid?: string; xref?: string[] };
+// pid: unique part ID (H-0001 hydraulic, P-0001 pneumatic, E-0001 electric), given when placed, never reused in the project
+// xref: link references (other parts' pids), kept on both parts
+// connector blocker: an invisible point where auto connect never draws a line (on a port, or anywhere on a path)
+export type Blocker = { id: string; x: number; y: number; name?: string; note?: string; off?: boolean };
+export type Pipe = { id: string; kind: 'work' | 'pilot' | 'drain' | 'wire' | 'power' | 'pe'; a: End; b: End; pts: number[][]; size?: string; len?: number; wno?: string; use?: string };
 export type Junc = { id: string; x: number; y: number };
 export type Txt = { id: string; x: number; y: number; s: string; h: number };
 export type Encl = { id: string; x: number; y: number; w: number; h: number; label?: string };
 export type TitleData = { company?: string; drawnBy?: string; checkedBy?: string; drawingNo?: string; rev?: string; date?: string };
-export type Sheet = { id: string; type: string; name: string; size: string; orient?: 'landscape' | 'portrait'; scale?: number; grid?: number; circuitNo?: number; components: Comp[]; pipes: Pipe[]; junctions: Junc[]; texts: Txt[]; enclosures: Encl[]; title?: TitleData; connections?: any[]; sample?: string; designerVersion?: number; mode?: 'sheet' | 'infinite'; wireNos?: boolean };
+export type Sheet = { id: string; type: string; name: string; size: string; orient?: 'landscape' | 'portrait'; scale?: number; grid?: number; circuitNo?: number; components: Comp[]; pipes: Pipe[]; junctions: Junc[]; texts: Txt[]; enclosures: Encl[]; title?: TitleData; connections?: any[]; sample?: string; designerVersion?: number; mode?: 'sheet' | 'infinite'; wireNos?: boolean; blockers?: Blocker[]; ruler?: any };
 
 export const PAPER: Record<string, [number, number]> = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
 // ISO 5457 field (zone) counts, landscape: columns × rows
@@ -33,6 +38,13 @@ export function contentBB(sh: Sheet): number[] | null {
   sh.texts.forEach(t => add([t.x, t.y - t.h, t.x + t.s.length * t.h * 0.56, t.y + t.h * 0.3]));
   sh.enclosures.forEach(e => add([e.x, e.y, e.x + e.w, e.y + e.h]));
   return b[0] <= b[2] ? b : null;
+}
+// an enclosure (assembly boundary) holds the parts whose whole outline lies inside its frame: the rule Enclose draws the
+// frame by (around the parts' outlines) and window selection uses; it follows the frame when the frame is moved or resized
+export const ENCL_MIN = 10; // mm, smallest enclosure (as when one is drawn)
+export function enclMembers(sh: Sheet, en: Encl): Comp[] {
+  const x0 = en.x - 0.01, y0 = en.y - 0.01, x1 = en.x + en.w + 0.01, y1 = en.y + en.h + 0.01;
+  return sh.components.filter(c => { const b = xfBB(c, geomOf(c.ref).bb); return b[0] >= x0 && b[1] >= y0 && b[2] <= x1 && b[3] <= y1; });
 }
 // world rectangle an export shows: the paper on a sheet, the drawing (plus margin) on an infinite canvas
 export function viewOf(sh: Sheet, margin = 10): [number, number, number, number] {
@@ -74,14 +86,14 @@ export const TAG_RE = /^(\d+)([A-Z])(\d+)$/;
 export function nextTag(taken: Set<string> | string[], circuit: number, letter: string) {
   const set = taken instanceof Set ? taken : new Set(taken); let n = 1; while (set.has(`${circuit}${letter}${n}`)) n++; return `${circuit}${letter}${n}`;
 }
-export function allTags(project: any, exceptSheet?: string) { const out: string[] = []; Object.values(project?.circuits || {}).forEach((c: any) => { if (c.id === exceptSheet || c.type === 'electric') return; (c.components || []).forEach((x: any) => x.tag && !isConn(x.ref) && !isAsm(x.ref) && out.push(x.tag)); }); return out; }
+export function allTags(project: any, exceptSheet?: string) { const out: string[] = []; Object.values(project?.circuits || {}).forEach((c: any) => { if (c.id === exceptSheet || c.type === 'electric') return; (c.components || []).forEach((x: any) => x.tag && !isConn(x.ref) && !isAsm(x.ref) && !isElecComp(x) && out.push(x.tag)); }); return out; }
 // connectors (X1, X2 …) and assembly instances (U1, U2 …) are numbered per sheet, without a circuit number
 export function nextLocalTag(sh: Sheet, letter: 'X' | 'U') { const t = new Set(sh.components.map(c => c.tag)); let n = 1; while (t.has(letter + n)) n++; return letter + n; }
 export const isPlain = (c: Comp) => !isConn(c.ref) && !isAsm(c.ref);
 // renumber in reading order per circuit and letter: left → right, then bottom → top (energy flow upwards)
 export function renumber(c: Sheet) {
   const groups: Record<string, Comp[]> = {};
-  c.components.filter(isPlain).forEach(x => { const g = geomOf(x.ref); const m = TAG_RE.exec(x.tag || ''); const cn = x.circuit || (m ? +m[1] : c.circuitNo || 1); (groups[cn + g.letter] ||= []).push(x); });
+  c.components.filter(x => isPlain(x) && !isElecComp(x)).forEach(x => { const g = geomOf(x.ref); const m = TAG_RE.exec(x.tag || ''); /* 0.8: electric parts on a mixed sheet keep IEC tags (elec.renumberElec) */ const cn = x.circuit || (m ? +m[1] : c.circuitNo || 1); (groups[cn + g.letter] ||= []).push(x); });
   Object.entries(groups).forEach(([k, list]) => { const cn = parseInt(k), letter = k.replace(/^\d+/, ''); list.sort((a, b) => (a.x - b.x) || (b.y - a.y)).forEach((x, i) => { x.tag = `${cn}${letter}${i + 1}`; }); });
 }
 
@@ -166,7 +178,8 @@ export const ENCL_DASH = '7 1.5 1.2 1.5';
 
 // ---------- connection graph & nets ----------
 export type Net = { id: string; nodes: string[]; pipes: string[]; ports: { c: string; p: string }[] };
-export function buildGraph(sh: Sheet) {
+export function buildGraph(sh0: Sheet) {
+  const sh = fluidView(sh0); // 0.8: electric parts and wires on a mixed sheet are not part of the fluid network
   const g = new (Graph as any)({ multi: true, type: 'undirected' });
   sh.components.forEach(c => compPorts(c, undefined, sh.type).forEach(p => { if (p.domain !== 'electrical') g.mergeNode(`c:${c.id}:${p.key}`, { kind: 'port', c: c.id, p: p.key, role: p.role, domain: p.domain }); }));
   sh.junctions.forEach(j => g.mergeNode('j:' + j.id, { kind: 'junction' }));
@@ -194,7 +207,9 @@ export function netlist(sh: Sheet) {
 
 // ---------- rule check ----------
 export type Issue = { level: 'ok' | 'info' | 'warn' | 'err'; text: string; ids?: string[] };
-export function ruleCheck(sh: Sheet, project?: any): Issue[] {
+export function ruleCheck(sh0: Sheet, project?: any): Issue[] {
+  const sh = fluidView(sh0); // 0.8: on a mixed sheet the electric side has its own check (elec.elecRules on its electric view)
+  const wiredSol = new Set<string>(); (sh0.pipes || []).forEach(p => { if (isWireKind(p.kind)) [p.a, p.b].forEach(e => { if (e && 'c' in e && /^y[ab][12]$/.test(e.p)) wiredSol.add(e.c + ':' + e.p[1]); }); });
   const out: Issue[] = []; const hyd = sh.type !== 'pneumatic';
   const G = new Map(sh.components.map(c => [c.id, geomOf(c.ref)]));
   const used = new Map<string, number>(); sh.pipes.forEach(p => [p.a, p.b].forEach(e => { if (e) used.set(endKey(e), (used.get(endKey(e)) || 0) + 1); }));
@@ -237,7 +252,7 @@ export function ruleCheck(sh: Sheet, project?: any): Issue[] {
   const dups = Object.entries(seen).filter(([, v]) => v.length > 1);
   dups.forEach(([tg, v]) => out.push({ level: 'err', text: `Tag ${tg} is used ${v.length} times on this sheet`, ids: v }));
   const usedAsAsm = (id: string) => Object.values(project?.circuits || {}).some((c: any) => (c.components || []).some((x: any) => isAsm(x.ref) && splitRef(x.ref)[1] === id));
-  const other = new Set(project && !usedAsAsm(sh.id) ? Object.values(project.circuits || {}).filter((c: any) => c.id !== sh.id && c.type !== 'electric' && !usedAsAsm(c.id)).flatMap((c: any) => (c.components || []).filter(isPlain).map((x: any) => x.tag)) : []); const cross = plain.filter(c => other.has(c.tag));
+  const other = new Set(project && !usedAsAsm(sh.id) ? Object.values(project.circuits || {}).filter((c: any) => c.id !== sh.id && c.type !== 'electric' && !usedAsAsm(c.id)).flatMap((c: any) => (c.components || []).filter((x: any) => isPlain(x) && !isElecComp(x)).map((x: any) => x.tag)) : []); const cross = plain.filter(c => other.has(c.tag));
   if (cross.length) out.push({ level: 'warn', text: `Tag${cross.length > 1 ? 's' : ''} ${cross.map(c => c.tag).join(', ')} also used on another sheet`, ids: cross.map(c => c.id) });
   const badTag = plain.filter(c => !TAG_RE.test(c.tag || ''));
   if (badTag.length) out.push({ level: 'info', text: `${badTag.length} tag${badTag.length > 1 ? 's' : ''} not in ISO 1219-2 form (e.g. 1V2): ${badTag.slice(0, 6).map(c => c.tag || '—').join(', ')}`, ids: badTag.map(c => c.id) });
@@ -254,10 +269,10 @@ export function ruleCheck(sh: Sheet, project?: any): Issue[] {
   }
   const netOf = (c: string, p: string) => nets.find(n => n.ports.some(q => q.c === c && q.p === p));
   if (hyd && !iface) pumps.forEach(pc => {
-    const g = G.get(pc.id)!; if (g.item?.id === 'h_pump_pc' || g.item?.id === 'h_pump_var_ctrl') { out.push({ level: 'ok', text: `Pump ${pc.tag} is pressure-compensated` }); return; }
+    const g = G.get(pc.id)!; if (simId(g) === 'h_pump_pc' || simId(g) === 'h_pump_var_ctrl') { out.push({ level: 'ok', text: `Pump ${pc.tag} is pressure-compensated` }); return; }
     const outPort = g.ports.find(p => p.role === 'supply' || p.key === 'P'); if (!outPort) return;
     const n = netOf(pc.id, outPort.key);
-    const relief = n?.ports.find(q => { const gg = G.get(q.c); return gg && gg.cls === 'pressure' && /relief|safety|vent/.test(gg.item?.id || gg.name.toLowerCase()); });
+    const relief = n?.ports.find(q => { const gg = G.get(q.c); return gg && gg.cls === 'pressure' && /relief|safety|vent/.test(simId(gg) || gg.name.toLowerCase()); });
     if (relief) out.push({ level: 'ok', text: `Pump ${pc.tag} protected by relief valve ${sh.components.find(x => x.id === relief.c)!.tag}` });
     else out.push({ level: 'warn', text: `Pump ${pc.tag} has no pressure-relief valve on its outlet line`, ids: [pc.id] });
   });
@@ -269,8 +284,8 @@ export function ruleCheck(sh: Sheet, project?: any): Issue[] {
   }
   // solenoids are wired on the electric sheet
   const sol = sh.components.filter(c => hasSolenoid(G.get(c.id)!.valve));
-  if (sol.length) { const untagged = sol.filter(c => ['a', 'b'].some(sd => (sd === 'a' ? G.get(c.id)!.valve.ops.left : G.get(c.id)!.valve.ops.right).some((o: any) => ['solenoid', 'proportional', 'servo'].includes(o.type)) && !String(c.values?.['y' + sd] || '').trim()));
-    out.push({ level: 'info', text: untagged.length ? `${untagged.map(c => c.tag).join(', ')}: give the solenoids their tags (Values › Solenoid a / b tag) to link them to coils on an electric sheet` : `${sol.map(c => c.tag).join(', ')}: solenoids tagged — wired on an electric sheet` }); }
+  if (sol.length) { const untagged = sol.filter(c => ['a', 'b'].some(sd => (sd === 'a' ? G.get(c.id)!.valve.ops.left : G.get(c.id)!.valve.ops.right).some((o: any) => ['solenoid', 'proportional', 'servo'].includes(o.type)) && !String(c.values?.['y' + sd] || '').trim() && !wiredSol.has(c.id + ':' + sd)));
+    out.push({ level: 'info', text: untagged.length ? `${untagged.map(c => c.tag).join(', ')}: wire the solenoid terminals (Ya1 / Ya2) on this sheet, or give the solenoids their tags (Values › Solenoid a / b tag) to link them to coils on an electric sheet` : (wiredSol.size ? `${sol.map(c => c.tag).join(', ')}: solenoids tagged or wired on this sheet` : `${sol.map(c => c.tag).join(', ')}: solenoids tagged — wired on an electric sheet`) }); }
   // layout: outside the frame, overlapping parts
   const [x0, y0, x1, y1] = drawArea(sh);
   const outside = isInfinite(sh) ? [] : sh.components.filter(c => { const b = xfBB(c, G.get(c.id)!.bb); return b[0] < x0 || b[1] < y0 || b[2] > x1 || b[3] > y1; });
@@ -285,7 +300,7 @@ export function ruleCheck(sh: Sheet, project?: any): Issue[] {
 // ---------- parts list (BOM) ----------
 export function keyValues(c: Comp, g: Geom, fmt: (q: string, v: number) => string) {
   const v = c.values || {};
-  if (g.domain === 'electrical') { const id = g.item?.id || ''; // electrical parts: the value that identifies them on the drawing
+  if (g.domain === 'electrical') { const id = simId(g); // electrical parts: the value that identifies them on the drawing
     if (id === 'e_terminal') return v.tno != null && v.tno !== '' ? ':' + v.tno : '';
     if (g.cls === 'plc') return v.sym || '';
     if (g.cls === 'coil') return [v.u, id.startsWith('e_coil_t') && typeof v.delay === 'number' ? fmt('time', v.delay) : ''].filter(Boolean).join(' · ');
@@ -303,9 +318,9 @@ export function keyValues(c: Comp, g: Geom, fmt: (q: string, v: number) => strin
     case 'flow': return v.open != null ? `${Math.round(v.open)} %` : '';
     case 'accumulator': return v.vol != null ? `${fmt('volume', v.vol)} · p₀ ${fmt('pressure', v.pre)}` : '';
     case 'tank': case 'receiver': return v.vol != null ? fmt('volume', v.vol) : '';
-    case 'gauge': return typeof v.range === 'number' ? `0–${fmt(g.item?.id === 'h_thermo' ? 'temperature' : /flow/.test(g.item?.id || '') ? 'flow' : 'pressure', v.range)}` : (v.range || '');
+    case 'gauge': return typeof v.range === 'number' ? `0–${fmt(simId(g) === 'h_thermo' ? 'temperature' : /flow/.test(simId(g)) ? 'flow' : 'pressure', v.range)}` : (v.range || '');
     case 'filter': return v.rating || '';
-    case 'switch': case 'sensor': return typeof v.set === 'number' ? fmt(/temp/.test(g.item?.id || '') ? 'temperature' : 'pressure', v.set) : (v.set || '');
+    case 'switch': case 'sensor': return typeof v.set === 'number' ? fmt(/temp/.test(simId(g)) ? 'temperature' : 'pressure', v.set) : (v.set || '');
     case 'valve': return v.size || g.valve?.nominalSize || '';
     case 'assembly': return g.name;
     case 'connector': return '';
@@ -325,10 +340,10 @@ export function bomGrouped(rows: BomRow[]) {
 }
 
 // ---------- ISO 5457 frame + ISO 7200 title block ----------
-export function frameSvg(sh: Sheet, ctx: { sheetNo: number; sheets: number; project?: string; units?: string; fontUi?: string; fontMono?: string }) {
+export function frameSvg(sh: Sheet, ctx: { sheetNo: number; sheets: number; project?: string; units?: string; fontUi?: string; fontMono?: string; zones?: [number, number] }) {
   const s = sh.scale || 1; const [W, H] = worldOf(sh); const [x0, y0, x1, y1] = drawArea(sh);
   const ui = ctx.fontUi || 'IBM Plex Sans, Arial, sans-serif', mono = ctx.fontMono || 'JetBrains Mono, Consolas, monospace';
-  const [zc, zr] = (() => { const z = ZONES[sh.size] || ZONES.A3; return sh.orient === 'portrait' ? [z[1], z[0]] : z; })();
+  const [zc, zr] = ctx.zones || (() => { const z = ZONES[sh.size] || ZONES.A3; return sh.orient === 'portrait' ? [z[1], z[0]] : z; })(); // zones: the machine's own zone counts (grid ruler)
   const thin = 0.25 * s, thick = 0.7 * s; let o = '';
   o += `<rect x="0" y="0" width="${W}" height="${H}" fill="#fff"/>`;
   o += `<rect x="${x0}" y="${y0}" width="${r2(x1 - x0)}" height="${r2(y1 - y0)}" fill="none" stroke="${INK}" stroke-width="${thick}"/>`;

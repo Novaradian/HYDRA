@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>hydra-core M0 spike</title>
+<style>
+ body{font:14px system-ui,sans-serif;margin:24px;max-width:760px;color:#1d2330}
+ h1{font-size:20px} .row{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap} button{padding:6px 12px}
+ table{border-collapse:collapse} td{padding:3px 10px;border-bottom:1px solid #ddd} .ok{color:#0a7d32} .bad{color:#b3261e}
+ #bar{height:18px;background:#e3e7ef;border-radius:4px;overflow:hidden;width:400px} #rod{height:100%;background:#3b6fd8;width:0}
+</style></head><body>
+<h1>hydra-core M0 spike</h1>
+<p>The new engine (Rust, BDF solver with sparse LU) compiled to WebAssembly, running in a Web Worker, on the
+"Power unit + actuator" sample. This file needs no server: open it straight from disk.</p>
+<div id="status">Starting…</div>
+<div class="row"><button id="a">Valve → a (extend)</button><button id="mid">Valve → middle</button><button id="b">Valve → b (retract)</button><button id="pause">Pause</button></div>
+<div class="row">Cylinder 1A1 <div id="bar"><div id="rod"></div></div> <span id="x"></span></div>
+<table id="tab"></table>
+<p id="speed"></p>
+<script>
+const CIRCUIT = /*CIRCUIT*/null;
+const WORKER_SRC = /*WORKER*/"";
+const WASM_B64 = /*WASM*/"";
+const $ = id => document.getElementById(id);
+const report = { checks: [] }; window.spikeReport = report;
+const check = (name, ok, info) => { report.checks.push({ name, ok, info }); };
+let w, running = true, simT = 0, wall = 0, busy = false, last = performance.now(), frames = 0;
+try {
+  const bin = Uint8Array.from(atob(WASM_B64), c => c.charCodeAt(0));
+  w = new Worker(URL.createObjectURL(new Blob([WORKER_SRC], { type: 'text/javascript' })));
+  check('worker from Blob URL', true);
+  w.onmessage = ev => {
+    const m = ev.data;
+    if (m.op === 'ready') { $('status').textContent = m.version + ' loaded in a Web Worker'; check('wasm loaded', true, m.version); w.postMessage({ op: 'create', circuit: CIRCUIT, id: 'c' }); return; }
+    if (m.op === 'error') { $('status').innerHTML = '<span class="bad">Error: ' + m.message + '</span>'; check('no engine error', false, m.message); return; }
+    if (m.op === 'state') { busy = false; show(m.state); if (m.ms) { wall += m.ms; } }
+  };
+  w.onerror = e => { $('status').innerHTML = '<span class="bad">Worker error: ' + e.message + '</span>'; check('worker runs', false, e.message); };
+  w.postMessage({ op: 'init', wasm: bin.buffer }, [bin.buffer]);
+} catch (e) { $('status').innerHTML = '<span class="bad">' + e.message + '</span>'; check('start', false, e.message); }
+const valve = () => CIRCUIT.els.find(e => e.valve);
+$('a').onclick = () => w.postMessage({ op: 'command', key: valve().key, pos: 0 });
+$('mid').onclick = () => w.postMessage({ op: 'command', key: valve().key, pos: valve().valve.rest });
+$('b').onclick = () => w.postMessage({ op: 'command', key: valve().key, pos: valve().valve.n - 1 });
+$('pause').onclick = () => { running = !running; $('pause').textContent = running ? 'Pause' : 'Run'; };
+function show(st) {
+  simT = st.t; report.last = st;
+  const cyl = st.els.find(e => e.kind === 'actuator');
+  if (cyl) { $('rod').style.width = (100 * cyl.state.x / cyl.state.L).toFixed(1) + '%'; $('x').textContent = (cyl.state.x * 1000).toFixed(1) + ' mm, ' + cyl.state.mode; }
+  $('tab').innerHTML = '<tr><td>time</td><td>' + st.t.toFixed(3) + ' s</td></tr>' + st.p.map((p, i) => '<tr><td>node ' + i + '</td><td>' + (p / 1e5).toFixed(2) + ' bar</td></tr>').join('');
+  $('speed').textContent = 'Engine time per simulated second: ' + (simT > 0 ? (wall / simT).toFixed(1) : '…') + ' ms (real time is 1000 ms). Solver steps: ' + (st.stats.solver && st.stats.solver.steps);
+}
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (running && !busy && w) { busy = true; w.postMessage({ op: 'run', dt: Math.max(dt, 0.001), id: 'r' }); }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script></body></html>

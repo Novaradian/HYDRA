@@ -11,6 +11,8 @@ import { project, dirty, fileHandle, prefs, settings, recents, checkpoints, auto
 import { SAMPLES } from './symbols';
 import type { UnitSystem } from './units';
 import { newProgram } from './plc/compile';
+import { produce } from 'immer';
+import { fixIds } from './designer/linkref';
 
 const ajv = new Ajv({ allErrors: true });
 const validateManifest = ajv.compile({
@@ -119,6 +121,7 @@ export async function chooseFolder() {
 // Opening never closes another project: each project is its own document (tab group). Opening a project that is
 // already open switches to it. replace: swap the content of the active document (checkpoint restore).
 export async function setProject(p: Project, opts: { handle?: any; dirty?: boolean; fromRecent?: boolean; replace?: boolean; sample?: boolean; readOnly?: boolean } = {}) {
+  { const fx = fixIds(p); if (fx) p = produce(p, fx as any) as Project; } // unique part IDs (H-/P-/E-0001 …) for parts of older projects, in sheet order
   const same = docs.value.find(d => docProject(d.key)?.manifest.projectId === p.manifest.projectId);
   if (same && !opts.replace) { switchDoc(same.key); activeTab.value = 'home'; toast(`“${p.manifest.name}” is already open`, 'info'); return false; }
   if (opts.replace && (same || activeDoc.value)) {
@@ -179,7 +182,7 @@ export async function saveAs(): Promise<boolean> {
 async function doSave(h: any): Promise<boolean> {
   const p0 = project.value!; busy.value = { label: 'Saving…' };
   try {
-    const p: Project = { ...p0, manifest: { ...p0.manifest, version: (p0.manifest.version || 0) + 1, modified: nowIso(), appVersion: APP_VERSION, location: h?.srv && LX.value ? `${LX.value.projects}\\${h.name}` : h?.name || slug(p0.manifest.name) + '.hydra (Downloads)' } };
+    const p: Project = { ...p0, manifest: { ...p0.manifest, version: (p0.manifest.version || 0) + 1, modified: nowIso(), appVersion: APP_VERSION, location: h?.srv && LX.value ? `${LX.value.projects}${LX.value.projects.includes('\\') ? '\\' : '/'}${h.name}` : h?.name || slug(p0.manifest.name) + '.hydra (Downloads)' } };
     const blob = await toZip(p);
     if (h) await writeHandle(h, blob); else download(slug(p.manifest.name) + '.hydra', blob);
     batch(() => { project.value = p; dirty.value = false; }); stashActive();
@@ -271,11 +274,13 @@ export async function openServerFile(area: 'projects' | 'autosave' | 'backups' |
   const h = area === 'projects' ? srvHandle(area, name) : null; // backups, autosave and samples open as copies: Save asks for a name
   try { const b = await readFile(area, name); await openBlob(b, name, h); } catch (e: any) { notify(`Could not open ${name}: ${e?.message || e}`, 'err'); }
 }
+/** recovery copies left by a session that closed with unsaved changes (0.8: no box at startup; File › Recover Unsaved Work lists them) */
+export async function recoveryCount() { try { return (await recoveryT.all()).length; } catch { return 0; } }
 export async function checkRecovery() {
-  const all = await recoveryT.all(); if (!all.length) return;
+  const all = await recoveryT.all(); if (!all.length) { notify('No unsaved work to recover', 'info'); return; }
   for (const r of all) {
-    const a = await confirmDlg('Recover unsaved work?', `HYDRA closed with unsaved changes to “${r.name}”. A recovery copy from ${new Date(r.date).toLocaleString()} is available.`, [{ label: 'Discard', value: 'discard', danger: true }, { label: 'Recover', value: 'recover', primary: true }]);
+    const a = await confirmDlg('Recover unsaved work?', `HYDRA closed with unsaved changes to “${r.name}”. A recovery copy from ${new Date(r.date).toLocaleString()} is available.`, [{ label: 'Discard', value: 'discard', danger: true }, { label: 'Keep for later', value: 'keep' }, { label: 'Recover', value: 'recover', primary: true }]);
     if (a === 'recover') { const { p } = await fromZip(r.blob); const rec = recents.value.find(x => x.id === p.manifest.projectId); await setProject(p, { dirty: true, handle: rec?.handle || null, replace: !!docs.value.find(d => docProject(d.key)?.manifest.projectId === p.manifest.projectId) }); notify(`Recovered “${p.manifest.name}” — save to keep it`, 'warn'); }
-    else await recoveryT.del(r.key);
+    else if (a === 'discard') await recoveryT.del(r.key);
   }
 }

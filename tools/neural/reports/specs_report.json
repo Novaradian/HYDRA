@@ -1,0 +1,20 @@
+{
+ "fields": 2633,
+ "heldOutFields": 445,
+ "trainAccuracy": 1.0,
+ "heldOutAccuracy": 1.0,
+ "defaultsFlagged": 0,
+ "defaultsFlaggedList": [],
+ "heldOutCaught": {
+  "x1000": 1.0,
+  "x0.001": 1.0,
+  "x100000": 1.0,
+  "x1e-05": 1.0,
+  "x1e+06": 1.0,
+  "x1e-06": 1.0,
+  "x2": 0.0,
+  "x0.5": 0.0
+ },
+ "nodes": 525,
+ "weights": 65921
+}

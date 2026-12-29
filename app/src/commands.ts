@@ -4,12 +4,16 @@ import { t } from './i18n';
 import * as S from './store';
 import * as Pj from './project';
 import { openTool } from './tools';
-import { exportLibrary, importLibraryFiles, starSelection, editSelection, deleteSelection, openDesigner, focusPanel, toggleGroup, resetLayout, fullscreen } from './actions';
+import { exportLibrary, importLibraryFiles, starSelection, editSelection, deleteSelection, openDesigner, switchWorkspace, focusPanel, toggleGroup, resetLayout, fullscreen } from './actions';
 import { D, hasClip as desClip, pins, savePins } from './designer/state';
+import { opts as desOpts, toggleBlockers, dock as desDock, saveDock as saveDesDock } from './designer/state';
+import { dprefs, setDPref } from './designer/ruler';
 import * as LC from './plc/state';
 import { simView } from './designer/sim';
 import * as LXm from './launcher';
 import * as AI from './ai/session';
+import { pictureOfPaste, readClipboardPicture } from './pdfimport/picture';
+import { pickFile } from './util';
 
 export type Cmd = { id: string; label: string; keys?: string; icon?: string; group: string; run: () => any; enabled?: () => boolean; reason?: string; checked?: () => boolean };
 const needP = () => !!S.project.value;
@@ -25,6 +29,7 @@ export const COMMANDS: Cmd[] = [
   // File
   { id: 'file.new', label: 'New Project…', keys: 'ctrl+n,alt+n', icon: 'file-plus', group: 'File', run: () => S.openModal('newProject') },
   { id: 'file.open', label: 'Open Project…', keys: 'ctrl+o', icon: 'folder-open', group: 'File', run: () => Pj.openProject() },
+  { id: 'file.recover', label: 'Recover Unsaved Work…', icon: 'life-buoy', group: 'File', run: () => Pj.checkRecovery() },
   { id: 'file.recent', label: 'Open Recent', icon: 'history', group: 'File', run: () => focusPanel('history') },
   { id: 'file.folder', label: 'Show Project Folder', icon: 'folder-open', group: 'File', run: () => LXm.reveal('projects'), enabled: () => !!LXm.LX.value, reason: 'Start HYDRA with HYDRA.bat to work in a project folder' },
   { id: 'file.install', label: 'Install HYDRA as an App', icon: 'download', group: 'File', run: () => LXm.installApp(), enabled: () => LXm.canInstall.value, reason: 'Start HYDRA with HYDRA.bat (Chrome or Edge) to install it as an app' },
@@ -32,6 +37,7 @@ export const COMMANDS: Cmd[] = [
   { id: 'file.saveAs', label: 'Save As…', keys: 'ctrl+shift+s', icon: 'save-all', group: 'File', run: () => Pj.saveAs(), enabled: needP, reason: 'Open or create a project first' },
   { id: 'file.saveAll', label: 'Save All', icon: 'save-all', group: 'File', run: () => { Pj.save(); S.toast('Valve Creator and Symbol Sketcher save from their own windows'); }, enabled: needP, reason: 'Open or create a project first' },
   { id: 'file.import', label: 'Import…', icon: 'import', group: 'File', run: () => S.openModal('import') },
+  { id: 'file.importPicture', label: 'Circuit from Screenshot or Picture…', icon: 'file-image', group: 'File', run: async () => { const f = await readClipboardPicture() || (await pickFile('image/png,image/jpeg,image/bmp,image/gif,image/webp,.png,.jpg,.jpeg,.bmp,.gif,.webp'))[0]; if (f) S.openModal('pdfImport', { file: f }); } },
   { id: 'file.exportJson', label: 'Export Project JSON', icon: 'file-json', group: 'File', run: () => Pj.exportJson(), enabled: needP, reason: 'Open or create a project first' },
   { id: 'file.exportLib', label: 'Export Custom Library (.hydralib)', icon: 'package', group: 'File', run: () => exportLibrary(S.customLib.value), enabled: () => S.customLib.value.length > 0, reason: 'The Custom Library is empty' },
   { id: 'file.exportPdf', label: 'Export PDF (vector)', icon: 'file-down', group: 'File', run: exp('pdf'), enabled: () => !!des(), reason: DES },
@@ -47,13 +53,14 @@ export const COMMANDS: Cmd[] = [
   // Edit
   { id: 'edit.undo', label: 'Undo', keys: 'ctrl+z', icon: 'undo-2', group: 'Edit', run: () => LC.lcApi.value ? LC.lcApi.value.undo() : S.undo(), enabled: () => !!LC.lcApi.value || S.canUndo.value, reason: 'Nothing to undo' },
   { id: 'edit.redo', label: 'Redo', keys: 'ctrl+y,ctrl+shift+z', icon: 'redo-2', group: 'Edit', run: () => LC.lcApi.value ? LC.lcApi.value.redo() : S.redo(), enabled: () => !!LC.lcApi.value || S.canRedo.value, reason: 'Nothing to redo' },
-  { id: 'edit.cut', label: 'Cut', keys: 'ctrl+x', icon: 'scissors', group: 'Edit', run: () => { if (des()) return des()!.cut(); S.copyNodes(S.selection.value!.ids); S.deleteNodes(S.selection.value!.ids); }, enabled: () => des() ? dsel() : nodeSel(), reason: NODES },
-  { id: 'edit.copy', label: 'Copy', keys: 'ctrl+c', icon: 'copy', group: 'Edit', run: () => des() ? des()!.copy() : S.copyNodes(S.selection.value!.ids), enabled: () => des() ? dsel() : nodeSel(), reason: NODES },
+  { id: 'edit.cut', label: 'Cut', keys: 'ctrl+x', icon: 'scissors', group: 'Edit', run: () => { markClip(); if (des()) return des()!.cut(); S.copyNodes(S.selection.value!.ids); S.deleteNodes(S.selection.value!.ids); }, enabled: () => des() ? dsel() : nodeSel(), reason: NODES },
+  { id: 'edit.copy', label: 'Copy', keys: 'ctrl+c', icon: 'copy', group: 'Edit', run: () => { markClip(); return des() ? des()!.copy() : S.copyNodes(S.selection.value!.ids); }, enabled: () => des() ? dsel() : nodeSel(), reason: NODES },
   { id: 'edit.paste', label: 'Paste', keys: 'ctrl+v', icon: 'clipboard-paste', group: 'Edit', run: () => { if (des()) return des()!.paste(); const m = S.pasteNodes(S.selection.value?.kind === 'node' ? S.selection.value.ids[0] : null); if (m?.length) S.selection.value = { kind: 'node', ids: m }; }, enabled: () => des() ? desClip.value : needP() && S.hasClip.value, reason: 'Nothing copied yet' },
   { id: 'edit.delete', label: 'Delete', keys: 'del', icon: 'trash-2', group: 'Edit', run: () => des() ? des()!.del() : deleteSelection(), enabled: () => des() ? dsel() : ['node', 'custom', 'recent'].includes(S.selection.value?.kind || ''), reason: 'Select something to delete' },
   { id: 'edit.rename', label: 'Rename', keys: 'f2', icon: 'pencil-line', group: 'Edit', run: () => S.openModal('rename'), enabled: () => ['node', 'custom'].includes(S.selection.value?.kind || '') && S.selection.value!.ids.length === 1, reason: 'Select one sheet, program or custom part' },
   { id: 'edit.selectAll', label: 'Select All', keys: 'ctrl+a', icon: 'box-select', group: 'Edit', run: () => des()?.selectAll(), enabled: () => !!des(), reason: DES },
   { id: 'edit.group', label: 'Group / Ungroup (enclosure)', keys: 'ctrl+g', icon: 'group', group: 'Edit', run: () => des()?.group(), enabled: dsel, reason: 'Select parts on a circuit sheet' },
+  { id: 'des.snapGrid', label: 'Snap to Nearest Grid', keys: 'shift+g', icon: 'magnet', group: 'Edit', run: () => des()?.snapGrid(), enabled: () => !!des(), reason: DES }, // the selection, or everything on the sheet
   { id: 'edit.rotate', label: 'Rotate Selection', keys: 'r', icon: 'rotate-cw', group: 'Edit', run: () => des()?.rotate(), enabled: () => !!des(), reason: DES },
   { id: 'des.mirror', label: 'Mirror Selection', keys: 'm', icon: 'flip-horizontal', group: 'Edit', run: () => des()?.mirror(), enabled: () => !!des(), reason: DES },
   { id: 'edit.star', label: 'Star Selected Item', keys: 'ctrl+d', icon: 'star', group: 'Edit', run: () => starSelection(), enabled: () => !!S.selection.value, reason: 'Select something to star' },
@@ -64,6 +71,7 @@ export const COMMANDS: Cmd[] = [
   { id: 'tool.symbol', label: 'New Symbol (Symbol Sketcher)', icon: 'pen-tool', group: 'Menu', run: () => openTool('symbol') },
   { id: 'tool.valve', label: 'New Valve (Valve Creator)', icon: 'git-fork', group: 'Menu', run: () => openTool('valve') },
   { id: 'menu.libManager', label: 'Library Manager…', icon: 'library-big', group: 'Menu', run: () => S.openModal('libManager') },
+  { id: 'menu.packs', label: 'Part Libraries…', icon: 'package', group: 'Menu', run: () => S.openModal('packs') },
   { id: 'menu.controller', label: 'Open Controller (HMI) — operator panel', icon: 'monitor', group: 'Menu', run: () => import('./plc/panel/Panel').then(m => m.openPanelTab()), enabled: () => !!S.project.value && LC.programNodes(S.project.value).length > 0, reason: 'Add a PLC program first' },
   { id: 'menu.ruleCheck', label: 'Run Rule Check', keys: 'f7', icon: 'shield-check', group: 'Menu', run: () => des()?.ruleCheck(), enabled: () => !!des(), reason: DES },
   { id: 'menu.calc', label: 'Calculators…', icon: 'calculator', group: 'Menu', run: () => S.openModal('calc') },
@@ -99,6 +107,7 @@ export const COMMANDS: Cmd[] = [
   { id: 'view.pinTools', label: 'Pin Designer Toolbar', icon: 'pin', group: 'View', run: () => { pins.value = { ...pins.value, tools: !pins.value.tools }; savePins(); }, checked: () => pins.value.tools },
   // Preference
   { id: 'sim.anim', label: 'Flow Arrows', icon: 'move-right', group: 'Simulation', run: () => { const m = S.prefs.value.sim; S.savePrefs({ ...S.prefs.value, sim: { ...m, anim: !m.anim } }); }, checked: () => !!S.prefs.value.sim?.anim },
+  { id: 'sim.neural', label: 'Neural Networks (Live View)…', icon: 'brain-circuit', group: 'Simulation', run: () => S.openModal('neural') },
   { id: 'sim.prefs', label: 'Simulation Preferences…', icon: 'sliders-horizontal', group: 'Simulation', run: () => S.openModal('prefs', { tab: 'sim' }) },
   { id: 'pref.open', label: 'Preferences…', icon: 'sliders-horizontal', group: 'Preference', run: () => S.openModal('prefs', { tab: 'general' }) },
   { id: 'pref.si', label: 'Units: SI (MPa)', icon: 'ruler', group: 'Preference', run: () => setUnits('SI'), checked: () => S.prefs.value.unitSystem === 'SI' },
@@ -133,9 +142,8 @@ export const COMMANDS: Cmd[] = [
   { id: 'view.zoomFit', label: 'Zoom to Fit', keys: 'ctrl+0,f', icon: 'scan', group: 'View', run: () => des()?.zoom('fit'), enabled: () => !!des(), reason: DES },
   { id: 'view.multi', label: 'Multi-Window Layout (2nd monitor) — operator panel', icon: 'app-window', group: 'View', run: () => { const id = LC.activeProgId(S.project.value); if (id) import('./plc/panel/Panel').then(m => m.popOut(id)); }, enabled: () => !!LC.activeProgId(S.project.value) && !!(S.project.value?.programs[LC.activeProgId(S.project.value)!] as any)?.panel, reason: 'Build an operator panel first (Menu › Open Controller)' },
   // Workspace
-  { id: 'ws.hydraulic', label: 'Workspace: Hydraulic', icon: 'droplets', group: 'Workspace', run: () => setWs('hydraulic'), checked: () => S.workspace.value === 'hydraulic' },
-  { id: 'ws.electrical', label: 'Workspace: Electrical', icon: 'zap', group: 'Workspace', run: () => setWs('electrical'), checked: () => S.workspace.value === 'electrical' },
-  { id: 'ws.plc', label: 'Workspace: PLC', icon: 'binary', group: 'Workspace', run: () => setWs('plc'), checked: () => S.workspace.value === 'plc' },
+  // 0.8: no Hydraulic / Pneumatic / Electrical workspace switch any more (every sheet takes every part); PLC is code, so it keeps its command
+  { id: 'ws.plc', label: 'Open PLC program', icon: 'binary', group: 'View', run: () => setWs('plc') },
   // Help
   { id: 'help.docs', label: 'Documentation', keys: 'f1', icon: 'book-open', group: 'Help', run: () => S.openModal('docs') },
   { id: 'help.symbols', label: 'ISO 1219 / IEC 60617 Symbol Reference', icon: 'shapes', group: 'Help', run: () => S.openModal('symbolRef') },
@@ -144,11 +152,19 @@ export const COMMANDS: Cmd[] = [
   { id: 'help.updates', label: 'Check for Updates', icon: 'refresh-cw', group: 'Help', run: () => S.notify(`HYDRA ${S.APP_VERSION} is an offline build. New versions arrive as zip packages; nothing is downloaded automatically.`, 'info') },
   { id: 'help.about', label: 'About HYDRA', icon: 'info', group: 'Help', run: () => S.openModal('about') },
   { id: 'help.issue', label: 'Report an Issue', icon: 'bug', group: 'Help', run: () => S.openModal('issue') },
+  // Designer: auto connect, connector blockers, grid ruler + reference lines, cross-references
+  { id: 'des.autoConnect', label: 'Auto Connect On / Off', icon: 'route', group: 'View', run: () => { const v = !dprefs().autoConnect; setDPref('autoConnect', v); S.toast(v ? 'Auto connect on — aligned open ports of the same medium are joined when a part is placed or moved' : 'Auto connect off'); }, checked: () => dprefs().autoConnect },
+  { id: 'view.blockers', label: 'Show / Hide Connector Blockers', icon: 'x-circle', group: 'View', run: () => { toggleBlockers(); S.toast(desOpts.value.blockers ? 'Connector blockers shown — drag to move, right-click to switch off or delete' : 'Connector blockers hidden (they still block auto connect)'); }, enabled: () => !!des(), reason: DES, checked: () => !!desOpts.value.blockers },
+  { id: 'des.blocker', label: 'Connector Blocker', icon: 'x-circle', group: 'Insert', run: () => { toggleBlockers(true); des()?.setTool('blocker'); S.toast('Click a port or a point on the sheet — auto connect stops there. Shift-click adds several.'); }, enabled: () => !!des(), reason: DES },
+  { id: 'view.ruler', label: 'Grid Ruler', icon: 'ruler', group: 'View', run: () => setDPref('ruler', !dprefs().ruler), checked: () => dprefs().ruler },
+  { id: 'view.refLines', label: 'Reference Lines On / Off', icon: 'ruler', group: 'View', run: () => setDPref('refLines', !dprefs().refLines), checked: () => dprefs().refLines },
+  { id: 'des.refLines', label: 'Reference Lines…', icon: 'list', group: 'Circuit', run: () => { desDock.value = { open: true, tab: 'ruler' }; saveDesDock(); }, enabled: () => !!des(), reason: DES },
+  { id: 'des.xref', label: 'Cross-Reference Check', icon: 'network', group: 'Circuit', run: () => { desDock.value = { open: true, tab: 'xref' }; saveDesDock(); }, enabled: () => !!des(), reason: DES },
   // Custom Tab
   { id: 'custom.edit', label: 'Customize Custom Tab…', icon: 'layout-list', group: 'Custom', run: () => S.openModal('prefs', { tab: 'custom' }) }
 ];
 function setUnits(u: any) { S.savePrefs({ ...S.prefs.value, unitSystem: u }); S.toast(`Unit system: ${u}`); }
-function setWs(w: any) { S.workspace.value = w; import('./db').then(m => m.kvSet('workspace', w)); }
+function setWs(w: any) { switchWorkspace(w); }
 export const cmd = (id: string) => COMMANDS.find(c => c.id === id);
 export const isEnabled = (c: Cmd) => !c.enabled || c.enabled();
 export const keysOf = (c: Cmd) => S.prefs.value.shortcuts[c.id] ?? c.keys ?? '';
@@ -174,7 +190,16 @@ export function bindKeys() {
       if (LC.lcApi.value && /^edit\.(cut|copy|paste|delete|selectAll|rotate|group)$|^des\./.test(c.id) && !typing) return; // the block editor handles its own clipboard keys
       if (LC.peApi.value && /^edit\.(cut|copy|paste|delete|selectAll|rotate|group)$|^des\./.test(c.id)) { if (typing) return; e.preventDefault(); if (c.id === 'edit.delete') LC.peApi.value.del(); return; }
       if (!isEnabled(c) && !e.ctrlKey && !e.metaKey && !e.altKey && !/^F\d+$/.test(e.key)) return; // bare letters stay quiet outside the designer
+      if (c.id === 'edit.paste' && !typing) { pastePending = setTimeout(() => { pastePending = 0; runCmd('edit.paste'); }, 120) as any; return; } // the paste event below may hold a screenshot
       e.preventDefault(); runCmd(c.id);
     });
   });
+  if (!pasteBound) { pasteBound = true; document.addEventListener('paste', (e: ClipboardEvent) => {
+    const tg = e.target as HTMLElement; if (/INPUT|TEXTAREA|SELECT/.test(tg?.tagName || '') || tg?.isContentEditable || S.modal.value) return;
+    const f = pictureOfPaste(e); if (!f) { if (pastePending) { clearTimeout(pastePending); pastePending = 0; runCmd('edit.paste'); } return; }
+    if (pastePending) { clearTimeout(pastePending); pastePending = 0; } e.preventDefault(); S.openModal('pdfImport', { file: f });
+  }); }
 }
+let pastePending = 0, pasteBound = false;
+// HYDRA's own Copy puts a short text on the system clipboard, so a screenshot copied earlier is not pasted over parts
+export function markClip() { try { (navigator as any).clipboard?.writeText?.('HYDRA parts')?.catch?.(() => {}); } catch { /* not allowed here */ } }

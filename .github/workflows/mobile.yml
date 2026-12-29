@@ -1,0 +1,274 @@
+# Builds HYDRA for phones on GitHub's free runners:
+#   Android: an installable APK (HYDRA-<version>.apk)
+#   iOS:     an unsigned app (HYDRA-<version>-ios-unsigned.ipa), or a signed one when the Apple secrets below are set
+# It runs by itself when app/ or mobile/ changes on main, from the Actions tab ("Run workflow"), and when a tag
+# such as v0.8.0 is pushed (or a Release is published with a new v* tag); a tag also attaches the files to that
+# GitHub Release, next to the Windows files from desktop.yml. Step-by-step guide: mobile/README.md.
+#
+# Optional repository secrets (Settings > Secrets and variables > Actions). Nothing is required.
+#   Android, so that every new APK installs over the previous one (same signing key each time):
+#     ANDROID_KEYSTORE_BASE64   the .jks/.keystore file as base64
+#     ANDROID_KEYSTORE_PASSWORD keystore password
+#     ANDROID_KEY_ALIAS         key alias
+#     ANDROID_KEY_PASSWORD      key password (leave unset if it is the same as the keystore password)
+#   Without them the APK is signed with a throw-away debug key: it installs fine, but a later APK built on another
+#   run cannot be installed over it (uninstall first, after saving your projects with Share).
+#   iOS, to get an .ipa that installs on registered iPhones (needs a paid Apple Developer account):
+#     IOS_CERT_P12_BASE64       Apple distribution certificate (.p12) as base64
+#     IOS_CERT_PASSWORD         password of the .p12
+#     IOS_PROFILE_BASE64        provisioning profile (.mobileprovision) for io.github.novaradian.hydra, as base64
+#     IOS_TEAM_ID               10-character Apple team ID
+#     IOS_EXPORT_METHOD         optional: ad-hoc (default), app-store-connect, development or enterprise
+name: Build HYDRA (Android + iOS)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['docs/**', '**/*.md']
+  release:
+    types: [published]
+
+permissions:
+  contents: write   # only used to attach files to a Release when a v* tag is pushed
+
+concurrency:
+  group: mobile-${{ github.ref }}   # a tag push and its release publish run only once
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Version (from the tag, else mobile/package.json)
+        id: ver
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF#refs/tags/v}"; else v="$(node -p "require('./mobile/package.json').version")"; fi
+          IFS=. read -r a b c <<< "${v%%-*}"
+          code=$(( ${a:-0} * 10000 + ${b:-0} * 100 + ${c:-0} ))
+          (( code > 0 )) || code=800
+          echo "name=$v" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "HYDRA $v (version code $code)"
+
+      - name: Install the web app and the phone shell
+        run: |
+          cd app && npm ci && cd ..
+          cd mobile && npm ci
+
+      - name: Phone tests (AI address rules, bridge helpers)
+        working-directory: mobile
+        run: npm test
+
+      - name: Web build for the phone + copy into the Android project
+        working-directory: mobile
+        run: |
+          node build.mjs
+          npx cap sync android
+
+      - name: Signing key from secrets (optional)
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/hydra.keystore"
+            echo "HYDRA_KEYSTORE_FILE=$RUNNER_TEMP/hydra.keystore" >> "$GITHUB_ENV"
+            echo "Signing with the keystore from ANDROID_KEYSTORE_BASE64"
+          else
+            echo "::notice::No ANDROID_KEYSTORE_BASE64 secret: the APK is signed with a debug key (installs fine; see mobile/README.md about updates)."
+          fi
+
+      - name: Build the APK
+        working-directory: mobile/android
+        env:
+          HYDRA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          HYDRA_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          HYDRA_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          HYDRA_VERSION_NAME: ${{ steps.ver.outputs.name }}
+          HYDRA_VERSION_CODE: ${{ steps.ver.outputs.code }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease || { echo "::warning::first Gradle attempt failed, retrying"; sleep 20; ./gradlew --no-daemon assembleRelease; }
+
+      - name: Collect files
+        run: |
+          mkdir -p out
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk "out/HYDRA-${{ steps.ver.outputs.name }}.apk"
+          signer="$(find "$ANDROID_HOME/build-tools" -mindepth 2 -maxdepth 2 -name apksigner | sort -V | tail -1)"
+          "$signer" verify --print-certs "out/HYDRA-${{ steps.ver.outputs.name }}.apk" | head -5 || true
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HYDRA-android
+          path: out/*
+          if-no-files-found: error
+
+      - name: Publish to the Release (v* tags only)
+        id: rel1
+        if: startsWith(github.ref, 'refs/tags/v')
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+          generate_release_notes: true
+
+      - name: Publish to the Release, second try
+        if: startsWith(github.ref, 'refs/tags/v') && steps.rel1.outcome == 'failure'
+        run: sleep 45
+
+      - if: startsWith(github.ref, 'refs/tags/v') && steps.rel1.outcome == 'failure'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            mobile/package-lock.json
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Version (from the tag, else mobile/package.json)
+        id: ver
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF#refs/tags/v}"; else v="$(node -p "require('./mobile/package.json').version")"; fi
+          IFS=. read -r a b c <<< "${v%%-*}"
+          code=$(( ${a:-0} * 10000 + ${b:-0} * 100 + ${c:-0} ))
+          (( code > 0 )) || code=800
+          echo "name=$v" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Install, web build for the phone, copy into the iOS project
+        run: |
+          cd app && npm ci && cd ..
+          cd mobile && npm ci && node build.mjs && npx cap sync ios
+
+      - name: Signing from secrets (optional)
+        id: sign
+        env:
+          P12: ${{ secrets.IOS_CERT_P12_BASE64 }}
+          P12_PW: ${{ secrets.IOS_CERT_PASSWORD }}
+          PROFILE: ${{ secrets.IOS_PROFILE_BASE64 }}
+          TEAM: ${{ secrets.IOS_TEAM_ID }}
+        run: |
+          if [ -z "$P12" ] || [ -z "$PROFILE" ] || [ -z "$TEAM" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No Apple signing secrets: building an unsigned iOS app (see mobile/README.md)."
+            exit 0
+          fi
+          KC="$RUNNER_TEMP/hydra.keychain-db"; KC_PW="$(uuidgen)"
+          echo "$P12" | base64 -d > "$RUNNER_TEMP/cert.p12"
+          echo "$PROFILE" | base64 -d > "$RUNNER_TEMP/hydra.mobileprovision"
+          security create-keychain -p "$KC_PW" "$KC"
+          security set-keychain-settings -lut 3600 "$KC"
+          security unlock-keychain -p "$KC_PW" "$KC"
+          security import "$RUNNER_TEMP/cert.p12" -P "$P12_PW" -A -t cert -f pkcs12 -k "$KC"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KC_PW" "$KC" > /dev/null
+          old_kc=$(security list-keychains -d user | tr -d '"' | xargs)
+          read -r -a kcs <<< "$old_kc"
+          security list-keychain -d user -s "$KC" "${kcs[@]}"
+          security cms -D -i "$RUNNER_TEMP/hydra.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+          UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")
+          NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/profile.plist")
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$RUNNER_TEMP/hydra.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+          echo "profile=$NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Build the iOS app (unsigned)
+        if: steps.sign.outputs.signed != 'true'
+        working-directory: mobile/ios/App
+        run: |
+          build() { xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/HYDRA.xcarchive" \
+            MARKETING_VERSION=${{ steps.ver.outputs.name }} CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.code }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive; }
+          build || { echo "::warning::first Xcode attempt failed, retrying"; sleep 20; build; }
+          mkdir -p "$GITHUB_WORKSPACE/out" Payload
+          cp -R "$RUNNER_TEMP/HYDRA.xcarchive/Products/Applications/App.app" Payload/
+          zip -qry "$GITHUB_WORKSPACE/out/HYDRA-${{ steps.ver.outputs.name }}-ios-unsigned.ipa" Payload
+
+      - name: Build the iOS app (signed)
+        if: steps.sign.outputs.signed == 'true'
+        working-directory: mobile/ios/App
+        env:
+          TEAM: ${{ secrets.IOS_TEAM_ID }}
+          METHOD: ${{ secrets.IOS_EXPORT_METHOD }}
+          PROFILE_NAME: ${{ steps.sign.outputs.profile }}
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/HYDRA.xcarchive" \
+            MARKETING_VERSION=${{ steps.ver.outputs.name }} CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.code }} \
+            CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" archive
+          cat > "$RUNNER_TEMP/export.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>${METHOD:-ad-hoc}</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>provisioningProfiles</key><dict><key>io.github.novaradian.hydra</key><string>$PROFILE_NAME</string></dict>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/HYDRA.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp "$RUNNER_TEMP"/export/*.ipa "$GITHUB_WORKSPACE/out/HYDRA-${{ steps.ver.outputs.name }}-ios.ipa"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HYDRA-ios
+          path: out/*
+          if-no-files-found: error
+
+      - name: Publish to the Release (v* tags only)
+        id: rel1
+        if: startsWith(github.ref, 'refs/tags/v')
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+          generate_release_notes: true
+
+      - name: Publish to the Release, second try
+        if: startsWith(github.ref, 'refs/tags/v') && steps.rel1.outcome == 'failure'
+        run: sleep 45
+
+      - if: startsWith(github.ref, 'refs/tags/v') && steps.rel1.outcome == 'failure'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+
+      - name: Remove the signing keychain
+        if: always() && steps.sign.outputs.signed == 'true'
+        run: security delete-keychain "$RUNNER_TEMP/hydra.keychain-db" || true

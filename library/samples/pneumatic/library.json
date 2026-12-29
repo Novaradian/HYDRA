@@ -1,0 +1,641 @@
+{
+ "items": [
+  {
+   "id": "smp.p52_sol",
+   "name": "5/2 valve, solenoid, spring return (sample)",
+   "domain": "pneumatic",
+   "category": "Sample pneumatic valves",
+   "cls": "valve",
+   "standard": "ISO 1219-1",
+   "tags": [
+    "5/2",
+    "pneumatic",
+    "sample"
+   ],
+   "template": "valve",
+   "valve": {
+    "schema": "hydra.valve/1",
+    "id": "smp.p52_sol",
+    "name": "5/2 valve, solenoid, spring return (sample)",
+    "domain": "pneumatic",
+    "classification": "directional",
+    "matrix": "5/2",
+    "boxes": [
+     {
+      "paths": [
+       {
+        "a": "P",
+        "b": "A",
+        "d": "ab"
+       },
+       {
+        "a": "B",
+        "b": "S",
+        "d": "ab"
+       }
+      ],
+      "blocked": [
+       "R"
+      ]
+     },
+     {
+      "paths": [
+       {
+        "a": "P",
+        "b": "B",
+        "d": "ab"
+       },
+       {
+        "a": "A",
+        "b": "R",
+        "d": "ab"
+       }
+      ],
+      "blocked": [
+       "S"
+      ]
+     }
+    ],
+    "ops": {
+     "left": [
+      {
+       "id": "o1",
+       "type": "solenoid",
+       "stage": "pilot",
+       "override": "push"
+      }
+     ],
+     "right": [
+      {
+       "id": "o2",
+       "type": "spring"
+      }
+     ]
+    },
+    "aux": {
+     "X": false,
+     "Y": false,
+     "L": false,
+     "LS": false
+    }
+   },
+   "specs": [
+    {
+     "key": "qn",
+     "label": "Nominal flow",
+     "qty": "none",
+     "value": "700 l/min"
+    }
+   ],
+   "fields": [
+    {
+     "key": "coil",
+     "label": "Coil voltage",
+     "qty": "none",
+     "def": "24 V DC",
+     "options": [
+      "24 V DC",
+      "110 V AC",
+      "230 V AC"
+     ]
+    }
+   ],
+   "data": {
+    "series": "Sample 5/2",
+    "note": "Valve drawn by HYDRA from its hydra.valve/1 definition, like the built-in valves"
+   }
+  },
+  {
+   "id": "smp.p52_dsol",
+   "name": "5/2 valve, double solenoid, detent (sample)",
+   "domain": "pneumatic",
+   "category": "Sample pneumatic valves",
+   "cls": "valve",
+   "standard": "ISO 1219-1",
+   "tags": [
+    "5/2",
+    "pneumatic",
+    "sample"
+   ],
+   "template": "valve",
+   "valve": {
+    "schema": "hydra.valve/1",
+    "id": "smp.p52_dsol",
+    "name": "5/2 valve, double solenoid, detent (sample)",
+    "domain": "pneumatic",
+    "classification": "directional",
+    "matrix": "5/2",
+    "boxes": [
+     {
+      "paths": [
+       {
+        "a": "P",
+        "b": "A",
+        "d": "ab"
+       },
+       {
+        "a": "B",
+        "b": "S",
+        "d": "ab"
+       }
+      ],
+      "blocked": [
+       "R"
+      ]
+     },
+     {
+      "paths": [
+       {
+        "a": "P",
+        "b": "B",
+        "d": "ab"
+       },
+       {
+        "a": "A",
+        "b": "R",
+        "d": "ab"
+       }
+      ],
+      "blocked": [
+       "S"
+      ]
+     }
+    ],
+    "ops": {
+     "left": [
+      {
+       "id": "o1",
+       "type": "solenoid",
+       "stage": "pilot",
+       "override": "push"
+      }
+     ],
+     "right": [
+      {
+       "id": "o2",
+       "type": "solenoid",
+       "stage": "pilot",
+       "override": "push"
+      }
+     ]
+    },
+    "aux": {
+     "X": false,
+     "Y": false,
+     "L": false,
+     "LS": false
+    }
+   }
+  },
+  {
+   "id": "smp.p53_closed",
+   "name": "5/3 valve, closed centre, double solenoid (sample)",
+   "domain": "pneumatic",
+   "category": "Sample pneumatic valves",
+   "cls": "valve",
+   "tags": [
+    "5/3",
+    "closed centre",
+    "sample"
+   ],
+   "template": "valve",
+   "valve": {
+    "schema": "hydra.valve/1",
+    "id": "smp.p53_closed",
+    "name": "5/3 closed centre",
+    "domain": "pneumatic",
+    "classification": "directional",
+    "matrix": "5/3",
+    "boxes": [
+     {
+      "paths": [
+       {
+        "a": "P",
+        "b": "A",
+        "d": "ab"
+       },
+       {
+        "a": "B",
+        "b": "S",
+        "d": "ab"
+       }
+      ],
+      "blocked": [
+       "R"
+      ]
+     },
+     {
+      "paths": [],
+      "blocked": [
+       "P",
+       "A",
+       "B",
+       "R",
+       "S"
+      ]
+     },
+     {
+      "paths": [
+       {
+        "a": "P",
+        "b": "B",
+        "d": "ab"
+       },
+       {
+        "a": "A",
+        "b": "R",
+        "d": "ab"
+       }
+      ],
+      "blocked": [
+       "S"
+      ]
+     }
+    ],
+    "ops": {
+     "left": [
+      {
+       "id": "o1",
+       "type": "spring"
+      },
+      {
+       "id": "o2",
+       "type": "solenoid",
+       "stage": "pilot",
+       "override": "push"
+      }
+     ],
+     "right": [
+      {
+       "id": "o3",
+       "type": "spring"
+      },
+      {
+       "id": "o4",
+       "type": "solenoid",
+       "stage": "pilot",
+       "override": "push"
+      }
+     ]
+    },
+    "aux": {
+     "X": false,
+     "Y": false,
+     "L": false,
+     "LS": false
+    }
+   }
+  },
+  {
+   "id": "smp.p32_push",
+   "name": "3/2 valve, push button, spring return, normally closed (sample)",
+   "domain": "pneumatic",
+   "category": "Sample pneumatic valves",
+   "cls": "valve",
+   "tags": [
+    "3/2",
+    "push button",
+    "sample"
+   ],
+   "template": "valve",
+   "valve": {
+    "schema": "hydra.valve/1",
+    "id": "smp.p32_push",
+    "name": "3/2 push button NC",
+    "domain": "pneumatic",
+    "classification": "directional",
+    "matrix": "3/2",
+    "boxes": [
+     {
+      "paths": [
+       {
+        "a": "P",
+        "b": "A",
+        "d": "ab"
+       }
+      ],
+      "blocked": [
+       "T"
+      ]
+     },
+     {
+      "paths": [
+       {
+        "a": "A",
+        "b": "T",
+        "d": "ab"
+       }
+      ],
+      "blocked": [
+       "P"
+      ]
+     }
+    ],
+    "ops": {
+     "left": [
+      {
+       "id": "o1",
+       "type": "manual",
+       "kind": "pushbutton"
+      }
+     ],
+     "right": [
+      {
+       "id": "o2",
+       "type": "spring"
+      }
+     ]
+    },
+    "aux": {
+     "X": false,
+     "Y": false,
+     "L": false,
+     "LS": false
+    }
+   }
+  },
+  {
+   "id": "smp.p_flow_meterout",
+   "name": "One-way flow control, meter-out, banjo type (sample)",
+   "domain": "pneumatic",
+   "category": "Sample pneumatic parts",
+   "cls": "flow",
+   "simAs": "p_oneway",
+   "letter": "V",
+   "tags": [
+    "flow control",
+    "meter-out",
+    "sample"
+   ],
+   "template": "valve",
+   "ents": [
+    {
+     "type": "line",
+     "x1": 0,
+     "y1": -18,
+     "x2": 0,
+     "y2": -12
+    },
+    {
+     "type": "line",
+     "x1": 0,
+     "y1": 12,
+     "x2": 0,
+     "y2": 18
+    },
+    {
+     "type": "line",
+     "x1": -6,
+     "y1": -12,
+     "x2": 6,
+     "y2": -12
+    },
+    {
+     "type": "line",
+     "x1": -6,
+     "y1": 12,
+     "x2": 6,
+     "y2": 12
+    },
+    {
+     "type": "line",
+     "x1": -6,
+     "y1": -12,
+     "x2": -6,
+     "y2": 12
+    },
+    {
+     "type": "poly",
+     "pts": [
+      [
+       -9,
+       -3
+      ],
+      [
+       -6,
+       3
+      ],
+      [
+       -3,
+       -3
+      ]
+     ],
+     "closed": false
+    },
+    {
+     "type": "line",
+     "x1": 4,
+     "y1": -12,
+     "x2": 4,
+     "y2": -4
+    },
+    {
+     "type": "line",
+     "x1": 4,
+     "y1": 4,
+     "x2": 4,
+     "y2": 12
+    },
+    {
+     "type": "circle",
+     "cx": 4,
+     "cy": -2,
+     "r": 2
+    },
+    {
+     "type": "line",
+     "x1": 2,
+     "y1": -4,
+     "x2": 6,
+     "y2": -4
+    },
+    {
+     "type": "line",
+     "x1": -10,
+     "y1": -8,
+     "x2": 0,
+     "y2": 6
+    },
+    {
+     "type": "poly",
+     "pts": [
+      [
+       0,
+       6
+      ],
+      [
+       -2.6,
+       4.4
+      ],
+      [
+       -0.6,
+       3.2
+      ]
+     ],
+     "closed": true
+    }
+   ],
+   "ports": [
+    {
+     "name": "1",
+     "x": 0,
+     "y": -18,
+     "or": 270,
+     "role": "work",
+     "domain": "pneumatic",
+     "dir": "bi"
+    },
+    {
+     "name": "2",
+     "x": 0,
+     "y": 18,
+     "or": 90,
+     "role": "work",
+     "domain": "pneumatic",
+     "dir": "bi"
+    }
+   ],
+   "specs": [
+    {
+     "key": "thread",
+     "label": "Thread",
+     "qty": "none",
+     "value": "G1/8"
+    }
+   ],
+   "fields": [
+    {
+     "key": "open",
+     "label": "Throttle opening",
+     "qty": "percent",
+     "def": 50,
+     "unit": "%",
+     "min": 0,
+     "max": 100,
+     "sim": true,
+     "hint": "Same key as HYDRA's one-way flow control, so it sets the simulated opening"
+    }
+   ],
+   "data": {
+    "catalogue": "Sample-FC-18",
+    "qn": "180 l/min free flow"
+   }
+  },
+  {
+   "id": "smp.p_cyl_32x100",
+   "name": "Pneumatic cylinder, double acting, Ø32 × 100 (sample)",
+   "domain": "pneumatic",
+   "category": "Sample pneumatic parts",
+   "cls": "cylinder",
+   "simAs": "p_cyl_cush_adj",
+   "letter": "A",
+   "tags": [
+    "cylinder",
+    "double acting",
+    "sample"
+   ],
+   "template": "cylinder",
+   "ents": [
+    {
+     "type": "rect",
+     "x": -30,
+     "y": -6,
+     "w": 60,
+     "h": 12
+    },
+    {
+     "type": "rect",
+     "x": -22,
+     "y": -6,
+     "w": 3,
+     "h": 12,
+     "layer": "L1"
+    },
+    {
+     "type": "line",
+     "x1": -19,
+     "y1": 0,
+     "x2": 46,
+     "y2": 0,
+     "layer": "L1"
+    },
+    {
+     "type": "line",
+     "x1": -24,
+     "y1": -6,
+     "x2": -24,
+     "y2": -12
+    },
+    {
+     "type": "line",
+     "x1": 24,
+     "y1": -6,
+     "x2": 24,
+     "y2": -12
+    }
+   ],
+   "ports": [
+    {
+     "name": "A",
+     "x": -24,
+     "y": -12,
+     "or": 270,
+     "role": "work",
+     "domain": "pneumatic",
+     "dir": "bi"
+    },
+    {
+     "name": "B",
+     "x": 24,
+     "y": -12,
+     "or": 270,
+     "role": "work",
+     "domain": "pneumatic",
+     "dir": "bi"
+    }
+   ],
+   "specs": [
+    {
+     "key": "bore",
+     "label": "Bore",
+     "qty": "length",
+     "value": 32,
+     "unit": "mm"
+    },
+    {
+     "key": "stroke",
+     "label": "Stroke",
+     "qty": "length",
+     "value": 100,
+     "unit": "mm"
+    }
+   ],
+   "fields": [
+    {
+     "key": "bore",
+     "label": "Bore",
+     "qty": "length",
+     "def": 32,
+     "unit": "mm",
+     "min": 8,
+     "max": 320,
+     "sim": true
+    },
+    {
+     "key": "stroke",
+     "label": "Stroke",
+     "qty": "length",
+     "def": 100,
+     "unit": "mm",
+     "min": 5,
+     "max": 2000,
+     "sim": true
+    }
+   ],
+   "data": {
+    "standard": "ISO 15552 style",
+    "catalogue": "Sample-CYL-32-100"
+   }
+  }
+ ]
+}

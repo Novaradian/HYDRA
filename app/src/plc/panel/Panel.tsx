@@ -21,7 +21,7 @@ const setPage = (k: string, id: string) => { pageSig.value = { ...pageSig.value,
 
 // ======================= the panel window =======================
 export function PanelView({ progId, view, edit, sel, onSel, compact, width }: { progId: string; view: string; edit?: boolean; sel?: string | null; onSel?: (id: string | null) => void; compact?: boolean; width?: number }) {
-  L.tick.value; S.project.value; Sim.simFrame.value; const c = ctxOf(progId); const ref = useRef<HTMLDivElement>(null); const [wpx, setW] = useState(width || 1200);
+  L.tick.value; S.project.value; Sim.simSlow.value; /* 0.8 speed: the panel redraws 20 times a second while a run plays */ const c = ctxOf(progId); const ref = useRef<HTMLDivElement>(null); const [wpx, setW] = useState(width || 1200);
   useEffect(() => { if (width) { setW(width); return; } const el = ref.current; if (!el) return; const ro = new (el.ownerDocument.defaultView as any).ResizeObserver(() => setW(el.clientWidth)); ro.observe(el); setW(el.clientWidth); return () => ro.disconnect(); }, [width]);
   // keyboard shortcuts of buttons (F2 …) while this panel is shown
   useEffect(() => { if (edit) return; const win = ref.current?.ownerDocument.defaultView; if (!win) return; const held = new Set<string>();

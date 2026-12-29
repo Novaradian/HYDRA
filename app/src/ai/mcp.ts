@@ -34,9 +34,11 @@ export async function startMcpBridge() {
 }
 
 // ---------- desktop helpers for the Connect dialog (the API key itself never comes back to the page) ----------
-const inv = (cmd: string, args?: any) => isDesktop() ? T().core.invoke(cmd, args) : Promise.reject(new Error('Needs HYDRA.exe'));
+const inv = (cmd: string, args?: any) => isDesktop() ? T().core.invoke(cmd, args) : (window as any).HYDRA_NATIVE ? (window as any).HYDRA_NATIVE.invoke(cmd, args) : Promise.reject(new Error('Needs HYDRA.exe'));
 export const claudeConfig = (write: boolean) => inv('ai_claude_config', { write });
 export const detectCli = () => inv('ai_cli_detect');
 export const keySet = (provider: string, key: string) => inv('ai_key_set', { provider, key });
 export const keyHas = (provider: string) => inv('ai_key_has', { provider });
 export const keyDelete = (provider: string) => inv('ai_key_delete', { provider });
+/** model names offered by the user's OpenAI-compatible server (its key, if saved, is added in HYDRA.exe) */
+export const apiModels = (baseUrl: string): Promise<string[]> => inv('ai_api_models', { baseUrl });

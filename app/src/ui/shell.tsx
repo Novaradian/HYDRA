@@ -8,9 +8,13 @@ import { Icon, Btn, MenuList, Popover, type MenuItem, Thumb, Seg } from './commo
 import { prettyKeys, fmtDate, fmtTime } from '../util';
 import { t } from '../i18n';
 import { STD, SAMPLES, entsToSvg } from '../symbols';
+import { packItems } from '../library/packs';
 import { overlayTool, toolHtml, wireOverlayFrame, TOOL_TITLE, valveSvg } from '../tools';
 import { openRecent } from '../project';
-import { stdById, libById, openNode, DESIGNER_TITLE } from '../actions';
+import { stdById, libById, openNode, DESIGNER_TITLE, syncWorkspace } from '../actions';
+import { effect as fxWs } from '@preact/signals';
+// the Workspace switch follows the sheet in front (a pneumatic sheet shows Pneumatic, a program shows PLC)
+fxWs(() => { S.activeTab.value; S.tabs.value; S.project.value; syncWorkspace(); });
 import { focusPanel } from '../layout';
 import { D } from '../designer/state';
 import { HydDesigner, DesignerStatus } from '../designer/Designer';
@@ -20,15 +24,15 @@ import { AiLauncher } from '../ai/Panel';
 
 const inDes = () => !!D.value;
 const MENUS: { id: string; label: string; items: () => (string | 'sep')[]; show?: () => boolean }[] = [
-  { id: 'file', label: 'File', items: () => ['file.new', 'file.open', 'file.recent', 'sep', 'file.save', 'file.saveAs', 'file.saveAll', 'sep', 'file.import', 'file.exportJson', 'file.exportLib', 'file.exportPdf', 'file.exportSvg', 'file.exportPng', 'file.exportDxf', 'file.exportBom', 'sep', 'file.print', 'file.props', 'sep', 'file.close', 'file.closeAll', 'file.exit'] },
-  { id: 'edit', label: 'Edit', show: inDes, items: () => ['edit.undo', 'edit.redo', 'sep', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.delete', 'sep', 'edit.selectAll', 'edit.rotate', 'des.mirror', 'edit.group', 'sep', 'edit.palette'] },
-  { id: 'insert', label: 'Insert', show: inDes, items: () => ['des.select', 'des.work', 'des.pilot', 'des.drain', 'des.junction', 'des.text', 'des.enclosure', 'sep', 'des.part', 'des.port', 'tool.valve', 'tool.symbol'] },
-  { id: 'circuit', label: 'Circuit', show: inDes, items: () => ['menu.ruleCheck', 'des.renumber', 'des.netlist', 'sep', 'des.machine', 'des.sheet', 'des.dock'] },
-  { id: 'sim', label: 'Simulate', show: inDes, items: () => ['sim.run', 'sim.pause', 'sim.step', 'sim.stop', 'sep', 'sim.anim', 'sim.pilot', 'sep', 'sim.prefs', 'set.solver'] },
-  { id: 'menu', label: 'Menu', items: () => ['tool.symbol', 'tool.valve', 'menu.libManager', 'menu.controller', 'sep', 'menu.ruleCheck', 'sep', 'menu.calc', 'menu.units'] },
+  { id: 'file', label: 'File', items: () => ['file.new', 'file.open', 'file.recent', 'file.recover', 'sep', 'file.save', 'file.saveAs', 'file.saveAll', 'sep', 'file.import', 'file.importPicture', 'file.exportJson', 'file.exportLib', 'file.exportPdf', 'file.exportSvg', 'file.exportPng', 'file.exportDxf', 'file.exportBom', 'sep', 'file.print', 'file.props', 'sep', 'file.close', 'file.closeAll', 'file.exit'] },
+  { id: 'edit', label: 'Edit', show: inDes, items: () => ['edit.undo', 'edit.redo', 'sep', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.delete', 'sep', 'edit.selectAll', 'edit.rotate', 'des.mirror', 'edit.group', 'des.snapGrid', 'sep', 'edit.palette'] },
+  { id: 'insert', label: 'Insert', show: inDes, items: () => ['des.select', 'des.work', 'des.pilot', 'des.drain', 'des.junction', 'des.text', 'des.enclosure', 'sep', 'des.part', 'des.port', 'des.blocker', 'tool.valve', 'tool.symbol'] },
+  { id: 'circuit', label: 'Circuit', show: inDes, items: () => ['menu.ruleCheck', 'des.xref', 'des.renumber', 'des.netlist', 'sep', 'des.machine', 'des.sheet', 'des.refLines', 'des.dock'] },
+  { id: 'sim', label: 'Simulate', show: inDes, items: () => ['sim.run', 'sim.pause', 'sim.step', 'sim.stop', 'sep', 'sim.anim', 'sim.pilot', 'sim.neural', 'sep', 'sim.prefs', 'set.solver'] },
+  { id: 'menu', label: 'Menu', items: () => ['tool.symbol', 'tool.valve', 'menu.libManager', 'menu.packs', 'menu.controller', 'ws.plc', 'sep', 'menu.ruleCheck', 'sep', 'menu.calc', 'menu.units'] },
   { id: 'pref', label: 'Preference', items: () => ['pref.si', 'pref.sibar', 'pref.imp', 'sep', 'pref.snap', 'pref.lang', 'pref.keys', 'sep', 'pref.open'] },
   { id: 'settings', label: 'Settings', items: () => ['set.appearance', 'set.contrast', 'sep', 'set.solver', 'set.perf', 'set.storage'] },
-  { id: 'view', label: 'View', items: () => ['view.left', 'view.right', 'des.leftPane', 'des.rightPane', 'view.pinTop', 'view.pinTools', 'sep', 'view.full', 'view.reset', 'view.ids', 'sep', 'view.tileS', 'view.tileM', 'view.tileL', 'sep', 'view.grid', 'view.snapToggle', 'des.ortho', 'des.ports', 'des.dock', 'view.zoomIn', 'view.zoomOut', 'view.zoomFit', 'view.multi'] },
+  { id: 'view', label: 'View', items: () => ['view.left', 'view.right', 'des.leftPane', 'des.rightPane', 'view.pinTop', 'view.pinTools', 'sep', 'view.full', 'view.reset', 'view.ids', 'sep', 'view.tileS', 'view.tileM', 'view.tileL', 'sep', 'view.grid', 'view.snapToggle', 'des.ortho', 'des.ports', 'des.autoConnect', 'view.blockers', 'view.ruler', 'view.refLines', 'des.dock', 'view.zoomIn', 'view.zoomOut', 'view.zoomFit', 'view.multi'] },
   { id: 'help', label: 'Help', items: () => ['help.docs', 'help.symbols', 'help.keys', 'help.tour', 'sep', 'help.updates', 'help.about', 'help.issue'] },
   { id: 'custom', label: 'Custom Tab', items: () => [...S.prefs.value.customTab.items, 'sep', 'custom.edit'] }
 ];
@@ -70,7 +74,7 @@ export function Toolbar() {
     <div class="customtab" role="group" aria-label={ct.name}><span class="ctlabel">{ct.name}</span>{ct.items.map(id => { const c = cmd(id); if (!c) return null; return <Btn kind="tb" icon={c.icon} label={t(c.label).replace(/…$/, '').replace(/ \(.*\)$/, '')} title={t(c.label) + (!isEnabled(c) ? ' — ' + c.reason : '')} disabled={!isEnabled(c)} onClick={() => runCmd(id)} />; })}
       <Btn kind="tb" icon="plus" title={t('Customize Custom Tab…')} onClick={() => runCmd('custom.edit')} /></div>
     <div class="grow" />
-    <Seg label={t('Workspace')} value={S.workspace.value} options={[['hydraulic', t('Hydraulic')], ['electrical', t('Electrical')], ['plc', t('PLC')]]} onChange={v => runCmd('ws.' + v)} />
+    {/* 0.8: no domain switch and no PLC button here (his ask, Dec 28): the PLC program opens from the Designer toolbar and Menu › Open PLC program */}
   </div>;
 }
 
@@ -96,7 +100,6 @@ export function StatusBar() {
       {b && <><span class="sbsep" /><span class="prog" role="progressbar" aria-label={b.label}><i style={{ width: (b.pct ?? 60) + '%' }} class={b.pct == null ? 'indet' : ''} /></span><span>{b.label}</span></>}
     </div>
     <div class="sr">
-      <span>{t('Workspace')}: {t(S.workspace.value === 'plc' ? 'PLC' : S.workspace.value === 'electrical' ? 'Electrical' : 'Hydraulic')}</span><span class="sbsep" />
       <span>{S.customLib.value.length} {t('custom parts')}</span><span class="sbsep" />
       <button ref={bref} onClick={() => { setBell(!bell); }} aria-label={`${t('Notifications')} (${unread})`}><Icon name="bell" size={13} />{unread > 0 && <b class="dotcount">{unread}</b>}</button><span class="sbsep" />
       <span>HYDRA {S.APP_VERSION} · {D.value ? t('Designer') : t('Home')}</span>
@@ -115,7 +118,7 @@ export function Palette() {
   useEffect(() => { inp.current?.focus(); }, []);
   const entries: Hit[] = useMemo(() => {
     const out: Hit[] = COMMANDS.map(c => ({ kind: t('Command'), label: t(c.label), sub: t(c.group) + (isEnabled(c) ? '' : ' · ' + c.reason), icon: c.icon || 'command', keys: prettyKeys(keysOf(c)), disabled: !isEnabled(c), run: () => runCmd(c.id) }));
-    [...STD, ...S.stdValveItems.value].forEach((it: any) => out.push({ kind: t('Part'), label: it.name, sub: `${it.standard} · ${it.category}`, icon: 'component', run: () => { S.selection.value = { kind: 'std', ids: [it.id] }; focusPanel('components'); } }));
+    [...STD, ...S.stdValveItems.value, ...packItems.value].forEach((it: any) => out.push({ kind: t('Part'), label: it.name, sub: `${it.standard} · ${it.category}`, icon: 'component', run: () => { S.selection.value = { kind: 'std', ids: [it.id] }; focusPanel('components'); } }));
     S.customLib.value.forEach(it => out.push({ kind: t('Custom'), label: it.name, sub: `${it.type} · v${it.version}`, icon: it.type === 'valve' ? 'git-fork' : 'pen-tool', run: () => { S.selection.value = { kind: 'custom', ids: [it.item_id] }; focusPanel('custom'); } }));
     S.recents.value.forEach(r => out.push({ kind: t('Recent'), label: r.name, sub: r.path, icon: 'history', run: () => openRecent(r.id) }));
     SAMPLES.forEach(s => out.push({ kind: t('Sample'), label: s.name, sub: s.category, icon: 'library', run: () => { S.selection.value = { kind: 'sample', ids: [s.id] }; focusPanel('samples'); } }));
@@ -164,7 +167,7 @@ export function ToolOverlay() {
 
 // ---------- guided tour ----------
 const TOUR = [
-  { sel: '[data-tour=menubar]', title: 'Top strip', text: 'Title bar, the seven menus, quick-access buttons and the workspace selector. Ctrl+K searches every command.' },
+  { sel: '[data-tour=menubar]', title: 'Top strip', text: 'Title bar, the seven menus, quick-access buttons and the PLC button. Ctrl+K searches every command.' },
   { sel: '[data-panel=components]', title: 'Left sidebar', text: 'History, standard ISO / IEC parts, your Custom Library, the project tree and sample circuits. The Launch panel opens the designers and tools.' },
   { sel: '[data-panel=starred]', title: 'Starred grid', text: 'Anything you star appears here as a tile. Drag tiles to reorder; right-click for more.' },
   { sel: '[data-panel=inspector]', title: 'Inspector', text: 'Shows the specs of whatever you select. Standard parts are read-only; custom parts and project sheets are editable.' },

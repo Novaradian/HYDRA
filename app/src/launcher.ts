@@ -2,6 +2,7 @@
 // real project folder (Documents\HYDRA\projects, autosave, backups), the samples folder, install-as-app (PWA) and its
 // own browser storage. Opened as a file (HYDRA.html) nothing here is active and everything works as before.
 import { signal } from '@preact/signals';
+import { nativeCore, isDesktopApp, isPhoneApp } from './platform';
 
 export type SrvInfo = { ok: boolean; launcher: number; port: number; root: string; home: string; projects: string; autosave: string; backups: string; samples: string; keep: number };
 export type SrvFile = { name: string; size: number; mtime: string };
@@ -11,9 +12,10 @@ export const served = () => /^https?:$/.test(location.protocol);
 const KEY = 'hydra.launcherKey';
 let key = '';
 
-// HYDRA.exe (Tauri): the same project-folder API, answered by native commands instead of the PowerShell server
-const tauri = (): any => (window as any).__TAURI__?.core;
-export const isDesktop = () => !!tauri();
+// HYDRA.exe (Tauri) and the phone app: the same project-folder API, answered by native commands instead of the PowerShell server
+const tauri = (): any => nativeCore();
+export const isDesktop = () => isDesktopApp();
+export const isPhone = () => isPhoneApp();
 const bytesBlob = (x: any) => new Blob([x instanceof ArrayBuffer ? x : new Uint8Array(x)]);
 
 export async function initLauncher(): Promise<boolean> {

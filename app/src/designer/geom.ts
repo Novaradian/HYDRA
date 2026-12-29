@@ -6,6 +6,7 @@ import { STD, STD_VALVES, stdValveDef, valveAsStd, entPath, type StdItem } from 
 import * as S from '../store';
 import { valveSvg } from '../tools';
 import { elecLetter } from './elec';
+import { packItem, packs } from '../library/packs';
 
 export const INK = '#1B2633', ACC = '#0A64C2', WARN = '#C2410C';
 export const SW = 0.35;          // symbol line weight, mm
@@ -127,6 +128,11 @@ function valveGeom(ref: string, it: any, d: any, key: string): Geom {
       } catch { vparts = undefined; }
     } catch { inner = ''; }
   }
+  // 0.8: the solenoid's two terminals (IEC: 1 and 2) at the outer end of its operator, so it can be wired straight on the
+  // same sheet (an electric part beside the fluid circuit); they are electric ports, never part of the fluid network
+  const sol = (o: any) => o.type === 'solenoid' || o.type === 'proportional' || o.type === 'servo';
+  ([['a', d.ops.left.some(sol), bb[0], 180], ['b', d.ops.right.some(sol), bb[2], 0]] as const).forEach(([sd, has, x, dir]) => { if (!has) return;
+    ([1, 2] as const).forEach(n => ports.push({ key: `y${sd}${n}`, name: `Y${sd}${n}`, x: r3(x), y: n === 1 ? -2.5 : 2.5, dir, role: 'power', domain: 'electrical' })); });
   if (!inner) inner = `<rect x="${bb[0]}" y="${H(0)}" width="${r3(bb[2] - bb[0])}" height="${VL * VU}" fill="none" stroke="${INK}" stroke-width="${SW}" stroke-dasharray="1.5 1"/>`;
   return { ref, name: it.name || d.name || 'Valve', domain: d.domain, category: it.category || 'Directional valves', cls: 'valve', standard: it.standard || ('ISO 1219-1' + (d.domain === 'pneumatic' ? ' · ISO 5599' : '')), letter: 'V', inner, bb, ports, specs: it.specs || [], valve: d, kind: 'valve', ready: !!raw, item: it, vparts };
 }
@@ -169,12 +175,28 @@ function cylAnim(ents: any[]): Geom['anim'] {
   const travel = Math.round(barrel.w * 0.7 * 10) / 10, s0 = Math.max(0, Math.min(1, (piston.x - (barrel.x + 8)) / travel));
   return { stat: entsInner(st).inner, move: entsInner(mv).inner, travel, s0, axis: 'x' };
 }
+// cylinders from a part library mark the moving piston + rod as layer L1
+function layerAnim(ents: any[]): Geom['anim'] {
+  const vis = ents.filter(e => !e.hidden && e.layer !== 'L3' && e.layer !== 'L4');
+  const mv = vis.filter(e => e.layer === 'L1'), st = vis.filter(e => e.layer !== 'L1'); if (!mv.length) return undefined;
+  const rects = st.filter(e => e.type === 'rect'); if (!rects.length) return undefined;
+  const barrel = rects.reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a)); const piston = mv.find(e => e.type === 'rect');
+  const travel = Math.round(barrel.w * 0.7 * 10) / 10, s0 = piston ? Math.max(0, Math.min(1, (piston.x - (barrel.x + 8)) / travel)) : 0;
+  return { stat: entsInner(st).inner, move: entsInner(mv).inner, travel, s0, axis: 'x' };
+}
+// the simulation model of a part: library parts can borrow a HYDRA part's model (simAs)
+export const simId = (g: any): string => g?.item?.simAs || g?.item?.id || '';
 function stdGeom(ref: string, it: StdItem): Geom {
   const { inner, bb } = entsInner(it.ents || []);
   const seen = new Set<string>();
   const ports = it.ports.map(p => { let k = p.name, i = 2; while (seen.has(k)) k = p.name + '·' + (i++); seen.add(k); return { key: k, name: p.name, x: p.x, y: -p.y, dir: flipDir(p.or), role: p.role, domain: p.domain }; });
   ports.forEach(p => { bb[0] = Math.min(bb[0], p.x); bb[1] = Math.min(bb[1], p.y); bb[2] = Math.max(bb[2], p.x); bb[3] = Math.max(bb[3], p.y); });
-  return { ref, name: it.name, domain: it.domain, category: it.category, cls: it.cls, standard: it.standard, letter: it.domain === 'electrical' ? elecLetter(it) : LETTER[it.cls] || 'Z', inner, bb, ports, specs: it.specs, kind: 'std', ready: true, item: it, anim: it.cls === 'cylinder' ? cylAnim(it.ents || []) : undefined };
+  return { ref, name: it.name, domain: it.domain, category: it.category, cls: it.cls, standard: it.standard, letter: (it as any).letter || (it.domain === 'electrical' ? elecLetter(it) : LETTER[it.cls] || 'Z'), inner, bb, ports, specs: it.specs, kind: 'std', ready: true, item: it, anim: it.cls === 'cylinder' ? ((it as any).animLayer === 'L1' ? layerAnim(it.ents || []) : cylAnim(it.ents || [])) : undefined };
+}
+// library valve drawn from Sketcher entities: switches by sliding its boxes like a HYDRA valve
+function libValveGeom(ref: string, it: any): Geom {
+  const g = stdGeom(ref, it); const lv = it.libValve;
+  return { ...g, cls: 'valve', letter: it.letter || 'V', valve: lv.def, vparts: { stat: entsInner(lv.vparts.stat).inner, move: entsInner(lv.vparts.move).inner, boxes: lv.vparts.boxes, rest: lv.vparts.rest, cx: lv.vparts.cx } };
 }
 function symbolGeom(ref: string, it: any): Geom {
   const d = it.definition || {}; const ents = [...(d.geometry_static || []), ...((d.geometry_dynamic || []).flatMap((g: any) => g.entities || []))];
@@ -189,7 +211,7 @@ export function missing(ref: string, why = ''): Geom {
 
 // ---------- lookup ----------
 const vItems = new Map<string, any>();
-export const stdItem = (id: string): any => STD.find(x => x.id === id) || S.stdValveItems.value.find((x: any) => x.id === id) || (() => {
+export const stdItem = (id: string): any => STD.find(x => x.id === id) || S.stdValveItems.value.find((x: any) => x.id === id) || packItem(id) || (() => {
   let it = vItems.get(id); if (it) return it; const v = STD_VALVES.find(x => x.id === id); if (!v) return undefined;
   it = valveAsStd(v, stdValveDef(v)); vItems.set(id, it); return it;
 })();
@@ -213,12 +235,14 @@ let asmProvider: ((ref: string, id: string, expanded: boolean) => Geom) | null =
 export const setAsmProvider = (f: typeof asmProvider) => { asmProvider = f; };
 
 const cache = new Map<string, Geom>();
+packs.subscribe(() => cache.clear()); // a library was imported, upgraded or removed
 export function geomOf(ref: string, snap?: any): Geom {
   const [k, id] = splitRef(ref);
   if (k === 'sys') return id === 'conn' ? CONN : missing(ref);
   if (k === 'asm' || k === 'asmx') return asmProvider ? asmProvider(ref, id, k === 'asmx') : missing(ref);
   if (k === 'std') {
     const it = stdItem(id); if (!it) return missing(ref);
+    if (it.libValve) { let g = cache.get(ref); if (!g) { g = libValveGeom(ref, it); cache.set(ref, g); } return g; }
     if (it.valve) { const ck = ref + '|' + (S.valveSvgs.value[it.id] ? 1 : 0); let g = cache.get(ck); if (!g) { g = valveGeom(ref, it, it.valve, it.id); cache.set(ck, g); } return g; }
     let g = cache.get(ref); if (!g) { g = stdGeom(ref, it); cache.set(ref, g); } return g;
   }

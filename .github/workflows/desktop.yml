@@ -27,10 +27,32 @@ jobs:
             desktop/package-lock.json
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: desktop/src-tauri
+          workspaces: |
+            desktop/src-tauri
+            hydra-core
+
+      # 0.8: the simulation engine (hydra-core) is rebuilt from its Rust source on every run, so the exe and the
+      # browser build never ship a stale app/assets/engine/hydra_core.wasm. Its own tests run first.
+      - name: hydra-core engine — tests
+        working-directory: hydra-core
+        run: cargo test --release --workspace --exclude hydra-wasm
+
+      - name: hydra-core engine — WebAssembly build into the app
+        shell: pwsh
+        working-directory: hydra-core
+        run: |
+          cargo build --release --target wasm32-unknown-unknown -p hydra-wasm
+          $new = "target/wasm32-unknown-unknown/release/hydra_wasm.wasm"
+          $old = "../app/assets/engine/hydra_core.wasm"
+          if ((Get-FileHash $new).Hash -ne (Get-FileHash $old).Hash) { Write-Host "::notice::hydra_core.wasm in the repository differs from a fresh build; the fresh build is used" }
+          Copy-Item $new $old -Force
+          Copy-Item js/core.js ../app/assets/engine/core.js -Force
+          Copy-Item js/worker.js ../app/assets/engine/worker.js -Force
 
       - name: Web build (dist/HYDRA) + MCP tool list
         working-directory: app

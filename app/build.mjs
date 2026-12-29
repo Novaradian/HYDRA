@@ -9,18 +9,25 @@ const shim = { name: 'hydra-lib', setup(b) {
   b.onResolve({ filter: new RegExp('^(' + LIBS.map(l => l.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|') + ')$') }, a => ({ path: a.path, namespace: 'hydra-lib' }));
   b.onLoad({ filter: /.*/, namespace: 'hydra-lib' }, a => ({ contents: `var m = window.HYDRA_LIB[${JSON.stringify(a.path)}]; if(!m) throw new Error('HYDRA library missing: ${a.path} (lib/hydra-vendor.js not loaded)'); module.exports = m.__esModule ? m : Object.assign({ __esModule: true }, m);`, loader: 'js' }));
 } };
+// hydra-core engine (WebAssembly, built from hydra-core/ by cargo; GitHub Actions rebuilds it): base64 in a plain script so it loads from file://
+if (fs.existsSync('assets/engine/hydra_core.wasm')) fs.writeFileSync(OUT + '/lib/hydra-core.js', fs.readFileSync('assets/engine/core.js', 'utf8') + '\nwindow.HYDRA_CORE_WASM_B64 = "' + fs.readFileSync('assets/engine/hydra_core.wasm').toString('base64') + '";\n'
+  // the same engine as a Web Worker body (Settings › Solver & fluid › background thread); started from a Blob URL
+  + 'window.HYDRA_CORE_WORKER_SRC = ' + JSON.stringify(fs.readFileSync('assets/engine/core.js', 'utf8') + '\n' + fs.readFileSync('assets/engine/worker.js', 'utf8')) + ';\n');
+// PDF reader for File › Import › Circuit PDF: loaded only when a PDF is imported
+await esbuild.build({ entryPoints: ['src/pdfimport/pdfentry.ts'], bundle: true, format: 'iife', target: 'es2020', minify: true, outfile: OUT + '/lib/hydra-pdf.js', legalComments: 'none', define: { 'process.env.NODE_ENV': '"production"' } });
 await esbuild.build({ entryPoints: ['blockly-entry.js'], bundle: true, format: 'iife', target: 'es2020', minify: true, outfile: OUT + '/lib/hydra-blockly.js', legalComments: 'none' });
 fs.cpSync('node_modules/blockly/media', OUT + '/lib/blockly-media', { recursive: true });
 await esbuild.build({ entryPoints: ['src/main.tsx'], bundle: true, format: 'iife', target: 'es2020', minify: true, outfile: OUT + '/app/hydra-home.js', jsxFactory: 'h', jsxFragment: 'Fragment', loader: { '.html': 'text' }, plugins: [shim], legalComments: 'none', define: { 'process.env.NODE_ENV': '"production"' } });
-const fonts = fs.readFileSync('assets/fonts.css', 'utf8'), css = fs.readFileSync('src/styles.css', 'utf8');
+const fonts = fs.readFileSync('assets/fonts.css', 'utf8'), css = fs.readFileSync('src/styles.css', 'utf8') + '\n' + fs.readFileSync('src/mobile/mobile.css', 'utf8'); // mobile.css: phone layout only (every rule under .m-app or html.m-phone)
 fs.writeFileSync(OUT + '/HYDRA.html', `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HYDRA</title><link rel="icon" type="image/svg+xml" href="icons/hydra.svg"><meta name="description" content="HYDRA — 2D hydraulic, pneumatic and electrical circuit design (offline build)">
+<title>HYDRA</title><link rel="icon" type="image/svg+xml" href="icons/hydra-small.svg"><link rel="icon" type="image/png" sizes="32x32" href="icons/hydra-32.png"><link rel="icon" type="image/png" sizes="16x16" href="icons/hydra-16.png"><link rel="apple-touch-icon" sizes="180x180" href="icons/hydra-180.png"><meta name="description" content="HYDRA — 2D hydraulic, pneumatic and electrical circuit design (offline build)">
 <style>${fonts}\n${css}</style></head>
 <body><div id="app"></div>
 <noscript>HYDRA needs JavaScript. Open this file in Chrome or Edge.</noscript>
 <script src="lang/en.js"></script><script src="lang/gu.js"></script><script src="lang/hi.js"></script>
 <script src="lib/hydra-vendor.js"></script>
+${fs.existsSync(OUT + '/lib/hydra-core.js') ? '<script src="lib/hydra-core.js"></script>' : ''}
 <script src="app/hydra-home.js"></script>
 </body></html>`);
 for (const f of ['HYDRA_Valve_Creator.html', 'HYDRA_Symbol_Sketcher.html']) fs.copyFileSync('assets/tools/' + f, OUT + '/tools/' + f);
@@ -31,8 +38,8 @@ fs.writeFileSync(OUT + '/HYDRA.bat', crlf(fs.readFileSync('launcher/HYDRA.bat', 
 fs.writeFileSync(OUT + '/launcher/hydra-server.ps1', '﻿' + crlf(fs.readFileSync('launcher/hydra-server.ps1', 'utf8'))); // BOM: Windows PowerShell 5.1 reads it as UTF-8
 for (const f of fs.readdirSync('assets/icons')) fs.copyFileSync('assets/icons/' + f, OUT + '/icons/' + f);
 if (fs.existsSync('samples')) for (const f of fs.readdirSync('samples')) fs.cpSync('samples/' + f, OUT + '/samples/' + f, { recursive: true });
-fs.writeFileSync(OUT + '/manifest.webmanifest', JSON.stringify({ name: 'HYDRA', short_name: 'HYDRA', description: 'Offline 2D hydraulic, pneumatic and electrical circuit design and simulation', start_url: 'HYDRA.html', scope: './', display: 'standalone', background_color: '#1E2936', theme_color: '#1E2936',
-  icons: [{ src: 'icons/hydra-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icons/hydra-512.png', sizes: '512x512', type: 'image/png' }, { src: 'icons/hydra-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }, { src: 'icons/hydra.svg', sizes: 'any', type: 'image/svg+xml' }],
+fs.writeFileSync(OUT + '/manifest.webmanifest', JSON.stringify({ name: 'HYDRA', short_name: 'HYDRA', description: 'Offline 2D hydraulic, pneumatic and electrical circuit design and simulation', start_url: 'HYDRA.html', scope: './', display: 'standalone', background_color: '#1B2633', theme_color: '#1E2936',
+  icons: [{ src: 'icons/hydra-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icons/hydra-512.png', sizes: '512x512', type: 'image/png' }, { src: 'icons/hydra-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }, { src: 'icons/hydra.svg', sizes: 'any', type: 'image/svg+xml' }, { src: 'icons/hydra-32.png', sizes: '32x32', type: 'image/png' }, { src: 'icons/hydra-180.png', sizes: '180x180', type: 'image/png' }],
   file_handlers: [{ action: 'HYDRA.html', accept: { 'application/zip': ['.hydra'] } }] }, null, 1));
 { // service worker: the installed app opens even when HYDRA.bat is not running (network first, cached copy as fallback)
   const list = []; const walk = d => fs.readdirSync(OUT + '/' + d, { withFileTypes: true }).forEach(e => { const r = (d ? d + '/' : '') + e.name; if (e.isDirectory()) { if (r !== 'launcher') walk(r); } else if (!/\.(bat|txt|hydra)$/i.test(e.name) && r !== 'sw.js') list.push(r); }); walk('');
@@ -53,7 +60,7 @@ fs.writeFileSync(OUT + '/lang/en.js', '// English is built in. This file is a te
 fs.writeFileSync(OUT + '/lang/gu.js', langTpl('gu', 'Gujarati')); fs.writeFileSync(OUT + '/lang/hi.js', langTpl('hi', 'Hindi'));
 fs.writeFileSync(OUT + '/lang/README.txt', 'Language files\n==============\nEach file registers translations in window.HYDRA_LANGS["<code>"] = { "English label": "translation" }.\nLabels without a translation fall back to English. After editing gu.js or hi.js, reload HYDRA and choose\nPreference > Language.\n');
 // licences + versions
-const pkgs = ['preact', '@preact/signals', '@preact/signals-core', 'dockview-core', 'fuse.js', 'hotkeys-js', 'dexie', 'jszip', 'i18next', '@floating-ui/dom', '@floating-ui/core', '@floating-ui/utils', 'sortablejs', 'immer', 'ajv', 'lucide-preact', 'jspdf', 'svg2pdf.js', 'exceljs', 'graphology', 'graphology-components', 'blockly'];
+const pkgs = ['preact', '@preact/signals', '@preact/signals-core', 'dockview-core', 'fuse.js', 'hotkeys-js', 'dexie', 'jszip', 'i18next', '@floating-ui/dom', '@floating-ui/core', '@floating-ui/utils', 'sortablejs', 'immer', 'ajv', 'lucide-preact', 'jspdf', 'svg2pdf.js', 'exceljs', 'graphology', 'graphology-components', 'blockly', 'pdfjs-dist'];
 let lic = 'Third-party libraries bundled in HYDRA (lib/hydra-vendor.js and app/hydra-home.js)\n' + '='.repeat(78) + '\n\n', ver = 'Library versions (pinned)\n\n';
 for (const p of pkgs) { const dir = 'node_modules/' + p; if (!fs.existsSync(dir)) continue; const pj = JSON.parse(fs.readFileSync(dir + '/package.json', 'utf8')); ver += `${p.padEnd(24)} ${pj.version.padEnd(10)} ${pj.license || ''}\n`;
   const lf = fs.readdirSync(dir).find(f => /^(licen[cs]e|copying)/i.test(f)); lic += `---- ${p} ${pj.version} (${pj.license || 'see file'}) ----\n${lf ? fs.readFileSync(dir + '/' + lf, 'utf8').trim() : '(licence: ' + (pj.license || 'n/a') + ')'}\n\n`; }
@@ -79,6 +86,7 @@ Folder
   manifest.webmanifest, sw.js, icons/   install-as-app files (used only when started with HYDRA.bat)
   app/hydra-home.js     HYDRA application code (includes the Valve Creator and Symbol Sketcher)
   lib/hydra-vendor.js   open-source libraries, one file — see lib/VERSIONS.txt and lib/LICENSES.txt
+  lib/hydra-pdf.js      pdf.js (Mozilla, Apache-2.0) — reads circuit PDFs for Import › Circuit PDF; loaded only then
   lib/hydra-blockly.js  Blockly (block editor of the Logic Coder) — loaded when a program opens; lib/blockly-media its icons
   lang/                 translation files (Gujarati, Hindi templates)
   tools/                Valve Creator v1.0 and Symbol Sketcher v1.0 as standalone files

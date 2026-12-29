@@ -9,6 +9,7 @@ import { geomOf, setAsmProvider, missing, CONN_REF, CONN_TIP, isConn, isAsm, spl
 import { contentBB, compPorts, endKey, netsOf, livePts, pipeLen, needsNormalise, keyValues, isInfinite, r2, ENCL_DASH, type Sheet, type Comp, type Issue, type BomRow } from './model';
 import { sheetBody } from './render';
 import { defaults } from './fields';
+import { fluidView } from './mixed';
 
 const fmt = (q: string, v: number) => { if (v == null || !isFinite(v)) return '—'; const u = unitFor(S.prefs.value.unitSystem, q as any); return `${round(fromBase(q, u, v), 4)} ${u}`.trim(); };
 const esc = (s: any) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -77,14 +78,15 @@ export const isAssemblySheet = (sh: any) => (sh?.components || []).some((c: Comp
 export type FlatEl = { key: string; path: string; tag: string; comp: Comp; g: Geom; values: Record<string, any>; sheet: string; medium: string; ports: Record<string, number> };
 export type Flat = { els: FlatEl[]; n: number; medium: string[]; kind: string[]; vol: number[]; area: number[]; labels: string[][]; pipeNode: Map<string, number>; portNode: Map<string, number>; issues: Issue[]; deg: number[];
   // line graph (for the flow in each line): raw end keys of every pipe, zero-length links (assembly port ↔ connector), raw key of every element port
-  pipeEnds: Map<string, [string, string]>; pipeArea: Map<string, number>; pipeKind: Map<string, string>; links: [string, string][]; portRaw: Map<string, string> };
+  pipeEnds: Map<string, [string, string]>; pipeArea: Map<string, number>; pipeVol?: Map<string, number>; pipeKind: Map<string, string>; links: [string, string][]; portRaw: Map<string, string> };
 export function flatten(p: any, sheetId: string): Flat {
   const parent = new Map<string, string>(); const find = (k: string): string => { let r = k; while (parent.has(r) && parent.get(r) !== r) r = parent.get(r)!; let x = k; while (parent.has(x) && parent.get(x) !== r) { const nx = parent.get(x)!; parent.set(x, r); x = nx; } if (!parent.has(r)) parent.set(r, r); return r; };
   const union = (a: string, b: string) => { const ra = find(a), rb = find(b); if (ra !== rb) parent.set(ra, rb); };
   const links: [string, string][] = [];
   const els: { e: Omit<FlatEl, 'ports'>; pk: [string, string, string][] }[] = []; const pipes: { key: string; end: string; kb: string; len: number; area: number; kind: string; medium: string }[] = []; const issues: Issue[] = [];
   const visit = (id: string, path: string, pre: string, ovs: { obj: any; pre: string }[], stack: string[]) => {
-    const sh = sheetOf(p, id); if (!sh) { issues.push({ level: 'err', text: `Assembly sheet ${id} is missing` }); return; }
+    const sh0 = sheetOf(p, id); if (!sh0) { issues.push({ level: 'err', text: `Assembly sheet ${id} is missing` }); return; }
+    const sh = fluidView(sh0); // 0.8: electric parts and wires on a mixed sheet run in the electric simulation, not here
     const med = sh.type === 'pneumatic' ? 'pneumatic' : 'hydraulic';
     sh.pipes.forEach(pp => { const ka = path + '|' + (pp.a ? endKey(pp.a) : `f:${pp.id}:a`), kb = path + '|' + (pp.b ? endKey(pp.b) : `f:${pp.id}:b`); union(ka, kb);
       const d = pipeBore(pp.size, med); pipes.push({ key: path + '|' + pp.id, end: ka, kb, len: pp.len && pp.len > 0 ? pp.len : Math.max(0.3, pipeLen(livePts(sh, pp)) / 1000 * 4), area: Math.PI * d * d / 4, kind: pp.kind, medium: med }); });
@@ -107,7 +109,7 @@ export function flatten(p: any, sheetId: string): Flat {
   visit(sheetId, '', '', [], [sheetId]);
   const idx = new Map<string, number>(); const nodeOf = (k: string) => { const r = find(k); let i = idx.get(r); if (i == null) { i = idx.size; idx.set(r, i); } return i; };
   const portNode = new Map<string, number>(), portRaw = new Map<string, string>(); const out: FlatEl[] = els.map(({ e, pk }) => { const ports: Record<string, number> = {}; pk.forEach(([key, k]) => { const n = nodeOf(k); ports[key] = n; portNode.set(e.key + ':' + key, n); portRaw.set(e.key + ':' + key, k); }); return { ...e, ports }; });
-  const pipeEnds = new Map<string, [string, string]>(), pipeArea = new Map<string, number>(), pipeKind = new Map<string, string>(); pipes.forEach(q => { pipeEnds.set(q.key, [q.end, q.kb]); pipeArea.set(q.key, q.area); pipeKind.set(q.key, q.kind); });
+  const pipeEnds = new Map<string, [string, string]>(), pipeArea = new Map<string, number>(), pipeVol = new Map<string, number>(), pipeKind = new Map<string, string>(); pipes.forEach(q => { pipeEnds.set(q.key, [q.end, q.kb]); pipeArea.set(q.key, q.area); pipeVol.set(q.key, q.len * q.area); pipeKind.set(q.key, q.kind); });
   const pipeNode = new Map<string, number>(); pipes.forEach(q => pipeNode.set(q.key, nodeOf(q.end)));
   const n = idx.size; const medium = Array(n).fill(''), kind = Array(n).fill(''), vol = Array(n).fill(0), area = Array(n).fill(0), labels: string[][] = Array.from({ length: n }, () => []), deg = Array(n).fill(0);
   out.forEach(e => Object.entries(e.ports).forEach(([key, nn]) => { const q = e.g.ports.find(x => x.key === key)!; const m = mediumOf(e.g, q.domain, e.medium); if (!medium[nn] && (m === 'hydraulic' || m === 'pneumatic')) medium[nn] = m; labels[nn].push(`${e.tag}.${q.name}`); deg[nn]++; }));
@@ -116,7 +118,7 @@ export function flatten(p: any, sheetId: string): Flat {
   // mixed media in one net
   const mix = new Map<number, Set<string>>(); out.forEach(e => Object.entries(e.ports).forEach(([key, nn]) => { const q = e.g.ports.find(x => x.key === key)!; const m = mediumOf(e.g, q.domain, e.medium); if (m === 'hydraulic' || m === 'pneumatic') { const s = mix.get(nn) || new Set(); s.add(m); mix.set(nn, s); } }));
   mix.forEach((s, nn) => { if (s.size > 1) issues.push({ level: 'err', text: `A line joins hydraulic and pneumatic ports: ${labels[nn].slice(0, 6).join(', ')}` }); });
-  return { els: out, n, medium, kind, vol, area, labels, pipeNode, portNode, issues, deg, pipeEnds, pipeArea, pipeKind, links, portRaw };
+  return { els: out, n, medium, kind, vol, area, labels, pipeNode, portNode, issues, deg, pipeEnds, pipeArea, pipeVol, pipeKind, links, portRaw };
 }
 export function pipeBore(size: string | undefined, medium: string) { const m = /(\d+(?:[.,]\d+)?)/.exec(size || ''); let d = m ? parseFloat(m[1].replace(',', '.')) : medium === 'pneumatic' ? 6 : 10; if (/"|inch|in\b/.test(size || '')) d *= 25.4; return Math.max(1, Math.min(200, d)) / 1000; }
 

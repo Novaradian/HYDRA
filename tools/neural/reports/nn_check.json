@@ -1,0 +1,701 @@
+{
+ "failed": false,
+ "physicsChanged": [],
+ "runs": 64,
+ "errors": [],
+ "cost": {
+  "frames": 45572,
+  "avgMsPerFrame": 0.206,
+  "worstMsPerFrame": 0.6815,
+  "worstAt": "s_sequence/Two-cylinder hydraulics/core (13 lines)",
+  "note": "Node.js on this server; a browser is usually a little slower"
+ },
+ "arrows": {
+  "shown": 125113,
+  "heldBack": 3872
+ },
+ "healthWarningsOnNormalRuns": 23,
+ "bigSheet": {
+  "classic": {
+   "lines": 325,
+   "frames": 89,
+   "netMsPerFrame": 2.898,
+   "wallMsPerFrame": 15.27
+  },
+  "core": {
+   "lines": 325,
+   "frames": 90,
+   "netMsPerFrame": 3.017,
+   "wallMsPerFrame": 8.089
+  }
+ },
+ "specs": {
+  "fields": 2633,
+  "defaultsFlagged": 0,
+  "defaultsFlaggedList": [],
+  "x1000Caught": 1,
+  "div1000Caught": 1,
+  "x2Flagged": 0,
+  "x10Flagged": 0.0091
+ },
+ "size": {
+  "neurons": 1495,
+  "nodes": 1605
+ },
+ "defaults": {
+  "flow": true,
+  "smooth": true,
+  "health": false,
+  "specs": true,
+  "guide": false
+ },
+ "why": {
+  "flow": "held-out right arrows 0.954 -> 0.971, wrong-way 0.00096 -> 0.00030",
+  "smooth": "hydra-core RMS 0.0422 (50 ms average) vs 0.0298 (network); classic 0.0416 vs 0.0417",
+  "health": "warned before 3 of 7 held-out failures; false warnings on 15 of 64 normal runs",
+  "specs": "defaults flagged 0; held-out unit slips x1000 caught 1.0, /1000 1.0",
+  "guide": "golden speed x0.919, circuits with different results [13, 26]"
+ },
+ "rows": [
+  {
+   "id": "g1",
+   "eng": "classic",
+   "frames": 59,
+   "same": true,
+   "lines": 3,
+   "msPerFrame": 0.4233,
+   "hiddenArrows": 0,
+   "warnings": 0
+  },
+  {
+   "id": "g1",
+   "eng": "core",
+   "frames": 60,
+   "same": true,
+   "lines": 3,
+   "msPerFrame": 0.2453,
+   "hiddenArrows": 0,
+   "warnings": 0
+  },
+  {
+   "id": "g2",
+   "eng": "classic",
+   "frames": 118,
+   "same": true,
+   "lines": 7,
+   "msPerFrame": 0.2778,
+   "hiddenArrows": 32,
+   "warnings": 1
+  },
+  {
+   "id": "g2",
+   "eng": "core",
+   "frames": 120,
+   "same": true,
+   "lines": 7,
+   "msPerFrame": 0.4234,
+   "hiddenArrows": 11,
+   "warnings": 1
+  },
+  {
+   "id": "g3",
+   "eng": "classic",
+   "frames": 101,
+   "same": true,
+   "lines": 7,
+   "msPerFrame": 0.2786,
+   "hiddenArrows": 31,
+   "warnings": 1
+  },
+  {
+   "id": "g3",
+   "eng": "core",
+   "frames": 102,
+   "same": true,
+   "lines": 7,
+   "msPerFrame": 0.3863,
+   "hiddenArrows": 11,
+   "warnings": 1
+  },
+  {
+   "id": "g4",
+   "eng": "classic",
+   "frames": 197,
+   "same": true,
+   "lines": 10,
+   "msPerFrame": 0.3576,
+   "hiddenArrows": 91,
+   "warnings": 1
+  },
+  {
+   "id": "g4",
+   "eng": "core",
+   "frames": 198,
+   "same": true,
+   "lines": 10,
+   "msPerFrame": 0.5293,
+   "hiddenArrows": 41,
+   "warnings": 1
+  },
+  {
+   "id": "g5",
+   "eng": "classic",
+   "frames": 71,
+   "same": true,
+   "lines": 8,
+   "msPerFrame": 0.2816,
+   "hiddenArrows": 50,
+   "warnings": 1
+  },
+  {
+   "id": "g5",
+   "eng": "core",
+   "frames": 72,
+   "same": true,
+   "lines": 8,
+   "msPerFrame": 0.4176,
+   "hiddenArrows": 22,
+   "warnings": 1
+  },
+  {
+   "id": "g6",
+   "eng": "classic",
+   "frames": 59,
+   "same": true,
+   "lines": 6,
+   "msPerFrame": 0.2857,
+   "hiddenArrows": 0,
+   "warnings": 1
+  },
+  {
+   "id": "g6",
+   "eng": "core",
+   "frames": 60,
+   "same": true,
+   "lines": 6,
+   "msPerFrame": 0.3875,
+   "hiddenArrows": 0,
+   "warnings": 0
+  },
+  {
+   "id": "g7",
+   "eng": "classic",
+   "frames": 183,
+   "same": true,
+   "lines": 11,
+   "msPerFrame": 0.3041,
+   "hiddenArrows": 138,
+   "warnings": 0
+  },
+  {
+   "id": "g7",
+   "eng": "core",
+   "frames": 186,
+   "same": true,
+   "lines": 11,
+   "msPerFrame": 0.5084,
+   "hiddenArrows": 57,
+   "warnings": 0
+  },
+  {
+   "id": "g8",
+   "eng": "classic",
+   "frames": 189,
+   "same": true,
+   "lines": 8,
+   "msPerFrame": 0.2771,
+   "hiddenArrows": 41,
+   "warnings": 0
+  },
+  {
+   "id": "g8",
+   "eng": "core",
+   "frames": 192,
+   "same": true,
+   "lines": 8,
+   "msPerFrame": 0.4353,
+   "hiddenArrows": 14,
+   "warnings": 0
+  },
+  {
+   "id": "g9",
+   "eng": "classic",
+   "frames": 3643,
+   "same": true,
+   "lines": 9,
+   "msPerFrame": 0.2468,
+   "hiddenArrows": 94,
+   "warnings": 1
+  },
+  {
+   "id": "g9",
+   "eng": "core",
+   "frames": 3714,
+   "same": true,
+   "lines": 9,
+   "msPerFrame": 0.414,
+   "hiddenArrows": 49,
+   "warnings": 0
+  },
+  {
+   "id": "g10",
+   "eng": "classic",
+   "frames": 471,
+   "same": true,
+   "lines": 4,
+   "msPerFrame": 0.1417,
+   "hiddenArrows": 0,
+   "warnings": 0
+  },
+  {
+   "id": "g10",
+   "eng": "core",
+   "frames": 480,
+   "same": true,
+   "lines": 4,
+   "msPerFrame": 0.2118,
+   "hiddenArrows": 0,
+   "warnings": 0
+  },
+  {
+   "id": "g11",
+   "eng": "classic",
+   "frames": 118,
+   "same": true,
+   "lines": 5,
+   "msPerFrame": 0.1919,
+   "hiddenArrows": 23,
+   "warnings": 0
+  },
+  {
+   "id": "g11",
+   "eng": "core",
+   "frames": 120,
+   "same": true,
+   "lines": 5,
+   "msPerFrame": 0.3184,
+   "hiddenArrows": 26,
+   "warnings": 0
+  },
+  {
+   "id": "g12",
+   "eng": "classic",
+   "frames": 59,
+   "same": true,
+   "lines": 6,
+   "msPerFrame": 0.1906,
+   "hiddenArrows": 0,
+   "warnings": 1
+  },
+  {
+   "id": "g12",
+   "eng": "core",
+   "frames": 60,
+   "same": true,
+   "lines": 6,
+   "msPerFrame": 0.2871,
+   "hiddenArrows": 0,
+   "warnings": 1
+  },
+  {
+   "id": "g13",
+   "eng": "classic",
+   "frames": 177,
+   "same": true,
+   "lines": 10,
+   "msPerFrame": 0.2771,
+   "hiddenArrows": 37,
+   "warnings": 0
+  },
+  {
+   "id": "g13",
+   "eng": "core",
+   "frames": 180,
+   "same": true,
+   "lines": 10,
+   "msPerFrame": 0.4569,
+   "hiddenArrows": 13,
+   "warnings": 0
+  },
+  {
+   "id": "g14",
+   "eng": "classic",
+   "frames": 59,
+   "same": true,
+   "lines": 6,
+   "msPerFrame": 0.1935,
+   "hiddenArrows": 37,
+   "warnings": 0
+  },
+  {
+   "id": "g14",
+   "eng": "core",
+   "frames": 60,
+   "same": true,
+   "lines": 6,
+   "msPerFrame": 0.286,
+   "hiddenArrows": 13,
+   "warnings": 0
+  },
+  {
+   "id": "g15",
+   "eng": "classic",
+   "frames": 177,
+   "same": true,
+   "lines": 7,
+   "msPerFrame": 0.2568,
+   "hiddenArrows": 83,
+   "warnings": 1
+  },
+  {
+   "id": "g15",
+   "eng": "core",
+   "frames": 180,
+   "same": true,
+   "lines": 7,
+   "msPerFrame": 0.3791,
+   "hiddenArrows": 39,
+   "warnings": 1
+  },
+  {
+   "id": "g16",
+   "eng": "classic",
+   "frames": 177,
+   "same": true,
+   "lines": 7,
+   "msPerFrame": 0.2592,
+   "hiddenArrows": 86,
+   "warnings": 1
+  },
+  {
+   "id": "g16",
+   "eng": "core",
+   "frames": 180,
+   "same": true,
+   "lines": 7,
+   "msPerFrame": 0.3832,
+   "hiddenArrows": 42,
+   "warnings": 1
+  },
+  {
+   "id": "g17",
+   "eng": "classic",
+   "frames": 8824,
+   "same": true,
+   "lines": 0,
+   "msPerFrame": 0.0505,
+   "hiddenArrows": 0,
+   "warnings": 0
+  },
+  {
+   "id": "g17",
+   "eng": "core",
+   "frames": 9000,
+   "same": true,
+   "lines": 0,
+   "msPerFrame": 0.049,
+   "hiddenArrows": 0,
+   "warnings": 0
+  },
+  {
+   "id": "g18",
+   "eng": "classic",
+   "frames": 59,
+   "same": true,
+   "lines": 5,
+   "msPerFrame": 0.1653,
+   "hiddenArrows": 0,
+   "warnings": 0
+  },
+  {
+   "id": "g18",
+   "eng": "core",
+   "frames": 60,
+   "same": true,
+   "lines": 5,
+   "msPerFrame": 0.2596,
+   "hiddenArrows": 0,
+   "warnings": 0
+  },
+  {
+   "id": "g19",
+   "eng": "classic",
+   "frames": 372,
+   "same": true,
+   "lines": 11,
+   "msPerFrame": 0.3849,
+   "hiddenArrows": 183,
+   "warnings": 1
+  },
+  {
+   "id": "g19",
+   "eng": "core",
+   "frames": 378,
+   "same": true,
+   "lines": 11,
+   "msPerFrame": 0.6096,
+   "hiddenArrows": 85,
+   "warnings": 0
+  },
+  {
+   "id": "g20",
+   "eng": "classic",
+   "frames": 384,
+   "same": true,
+   "lines": 13,
+   "msPerFrame": 0.4605,
+   "hiddenArrows": 235,
+   "warnings": 0
+  },
+  {
+   "id": "g20",
+   "eng": "core",
+   "frames": 390,
+   "same": true,
+   "lines": 13,
+   "msPerFrame": 0.6051,
+   "hiddenArrows": 108,
+   "warnings": 0
+  },
+  {
+   "id": "g21",
+   "eng": "classic",
+   "frames": 190,
+   "same": true,
+   "lines": 7,
+   "msPerFrame": 0.301,
+   "hiddenArrows": 116,
+   "warnings": 1
+  },
+  {
+   "id": "g21",
+   "eng": "core",
+   "frames": 192,
+   "same": true,
+   "lines": 7,
+   "msPerFrame": 0.4209,
+   "hiddenArrows": 65,
+   "warnings": 0
+  },
+  {
+   "id": "g22",
+   "eng": "classic",
+   "frames": 1765,
+   "same": true,
+   "lines": 2,
+   "msPerFrame": 0.1172,
+   "hiddenArrows": 15,
+   "warnings": 0
+  },
+  {
+   "id": "g22",
+   "eng": "core",
+   "frames": 1800,
+   "same": true,
+   "lines": 2,
+   "msPerFrame": 0.1603,
+   "hiddenArrows": 9,
+   "warnings": 0
+  },
+  {
+   "id": "g23",
+   "eng": "classic",
+   "frames": 2353,
+   "same": true,
+   "lines": 3,
+   "msPerFrame": 0.1479,
+   "hiddenArrows": 33,
+   "warnings": 0
+  },
+  {
+   "id": "g23",
+   "eng": "core",
+   "frames": 2400,
+   "same": true,
+   "lines": 3,
+   "msPerFrame": 0.2051,
+   "hiddenArrows": 25,
+   "warnings": 0
+  },
+  {
+   "id": "g24",
+   "eng": "classic",
+   "frames": 153,
+   "same": true,
+   "lines": 7,
+   "msPerFrame": 0.2823,
+   "hiddenArrows": 35,
+   "warnings": 0
+  },
+  {
+   "id": "g24",
+   "eng": "core",
+   "frames": 153,
+   "same": true,
+   "lines": 7,
+   "msPerFrame": 0.4066,
+   "hiddenArrows": 12,
+   "warnings": 0
+  },
+  {
+   "id": "g25",
+   "eng": "classic",
+   "frames": 72,
+   "same": true,
+   "lines": 8,
+   "msPerFrame": 0.155,
+   "hiddenArrows": 174,
+   "warnings": 0
+  },
+  {
+   "id": "g25",
+   "eng": "core",
+   "frames": 72,
+   "same": true,
+   "lines": 8,
+   "msPerFrame": 0.2637,
+   "hiddenArrows": 73,
+   "warnings": 0
+  },
+  {
+   "id": "g26",
+   "eng": "classic",
+   "frames": 423,
+   "same": true,
+   "lines": 13,
+   "msPerFrame": 0.3741,
+   "hiddenArrows": 184,
+   "warnings": 0
+  },
+  {
+   "id": "g26",
+   "eng": "core",
+   "frames": 426,
+   "same": true,
+   "lines": 13,
+   "msPerFrame": 0.6078,
+   "hiddenArrows": 83,
+   "warnings": 0
+  },
+  {
+   "id": "s_basic_cyl/Power unit + actuator",
+   "eng": "classic",
+   "frames": 354,
+   "same": true,
+   "lines": 11,
+   "msPerFrame": 0.3989,
+   "hiddenArrows": 102,
+   "warnings": 1
+  },
+  {
+   "id": "s_basic_cyl/Power unit + actuator",
+   "eng": "core",
+   "frames": 360,
+   "same": true,
+   "lines": 11,
+   "msPerFrame": 0.5738,
+   "hiddenArrows": 41,
+   "warnings": 0
+  },
+  {
+   "id": "s_regen/Regenerative circuit",
+   "eng": "classic",
+   "frames": 354,
+   "same": true,
+   "lines": 8,
+   "msPerFrame": 0.2983,
+   "hiddenArrows": 145,
+   "warnings": 1
+  },
+  {
+   "id": "s_regen/Regenerative circuit",
+   "eng": "core",
+   "frames": 360,
+   "same": true,
+   "lines": 8,
+   "msPerFrame": 0.4604,
+   "hiddenArrows": 63,
+   "warnings": 1
+  },
+  {
+   "id": "s_meter_out/Meter-out control",
+   "eng": "classic",
+   "frames": 354,
+   "same": true,
+   "lines": 10,
+   "msPerFrame": 0.3324,
+   "hiddenArrows": 102,
+   "warnings": 1
+  },
+  {
+   "id": "s_meter_out/Meter-out control",
+   "eng": "core",
+   "frames": 360,
+   "same": true,
+   "lines": 10,
+   "msPerFrame": 0.4969,
+   "hiddenArrows": 38,
+   "warnings": 1
+  },
+  {
+   "id": "s_press/Press hydraulics",
+   "eng": "classic",
+   "frames": 354,
+   "same": true,
+   "lines": 13,
+   "msPerFrame": 0.3593,
+   "hiddenArrows": 254,
+   "warnings": 0
+  },
+  {
+   "id": "s_press/Press hydraulics",
+   "eng": "core",
+   "frames": 360,
+   "same": true,
+   "lines": 13,
+   "msPerFrame": 0.5547,
+   "hiddenArrows": 97,
+   "warnings": 0
+  },
+  {
+   "id": "s_pneu_recip/Air circuit",
+   "eng": "classic",
+   "frames": 354,
+   "same": true,
+   "lines": 7,
+   "msPerFrame": 0.2007,
+   "hiddenArrows": 255,
+   "warnings": 0
+  },
+  {
+   "id": "s_pneu_recip/Air circuit",
+   "eng": "core",
+   "frames": 360,
+   "same": true,
+   "lines": 7,
+   "msPerFrame": 0.307,
+   "hiddenArrows": 90,
+   "warnings": 0
+  },
+  {
+   "id": "s_sequence/Two-cylinder hydraulics",
+   "eng": "classic",
+   "frames": 354,
+   "same": true,
+   "lines": 13,
+   "msPerFrame": 0.4712,
+   "hiddenArrows": 116,
+   "warnings": 0
+  },
+  {
+   "id": "s_sequence/Two-cylinder hydraulics",
+   "eng": "core",
+   "frames": 360,
+   "same": true,
+   "lines": 13,
+   "msPerFrame": 0.6815,
+   "hiddenArrows": 53,
+   "warnings": 0
+  }
+ ]
+}

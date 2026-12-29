@@ -7,18 +7,24 @@ import { unitFor, fromBase } from '../units';
 import { kvGet, kvSet } from '../db';
 import { geomOf, splitRef, libItem, xfBB, xfPoint, isConn, isAsm } from './geom';
 import { canPlace } from './asm';
+import * as IL from './inline';
+import * as LT from './linetypes';
 import { defaults } from './fields';
 import * as E from './elec';
-import { allTags, nextTag, nextLocalTag, isInfinite, livePts, simplify, segDist, renumber, drawArea, type Sheet, type Comp, type Pipe, type End } from './model';
+import * as AC from './autoconnect';
+import { kindFitsPort, isWireKind } from './mixed';
+import { dprefs } from './ruler';
+import './linkref';
+import { allTags, nextTag, nextLocalTag, isInfinite, livePts, simplify, segDist, renumber, drawArea, ruleCheck, compPorts, reattach, ENCL_MIN, type Sheet, type Comp, type Pipe, type End, type Encl } from './model';
 
 const t_ = (s: string) => s;
-export type Tool = 'select' | 'work' | 'pilot' | 'drain' | 'wire' | 'power' | 'pe' | 'junction' | 'text' | 'enclosure' | 'place';
+export type Tool = 'select' | 'work' | 'pilot' | 'drain' | 'wire' | 'power' | 'pe' | 'junction' | 'text' | 'enclosure' | 'place' | 'blocker';
 export const LINE_TOOLS = new Set<string>(['work', 'pilot', 'drain', 'wire', 'power', 'pe']);
 export const tool = signal<Tool>('select');
 export const placing = signal<{ ref: string; rot: number; mirror: boolean } | null>(null);
 export const sel = signal<{ sheet: string; ids: string[] }>({ sheet: '', ids: [] });
-export const opts = signal({ grid: true, snap: true, ortho: true, ports: true });
-export const dock = signal<{ open: boolean; tab: 'rules' | 'bom' | 'conn' | 'tags' | 'sim' }>({ open: true, tab: 'rules' });
+export const opts = signal({ grid: true, snap: true, ortho: true, ports: true, blockers: false }); // blockers: show connector blockers
+export const dock = signal<{ open: boolean; tab: 'rules' | 'bom' | 'conn' | 'tags' | 'sim' | 'ruler' | 'xref' }>({ open: true, tab: 'rules' });
 export const rightTab = signal<'props' | 'sheet' | 'panel'>('props');
 // windows around the canvas: overview on / off, the graph (Simulation tab) — each can also live in its own window
 export const overviewOn = signal(true); kvGet('designer.overview', true).then((v: any) => { overviewOn.value = v !== false; });
@@ -37,9 +43,22 @@ export const zoomPct = signal(100);
 export const recentParts = signal<string[]>([]);
 export const viewReq = signal<{ n: number; kind: 'fit' | 'in' | 'out' | 'items' | 'pct'; ids?: string[]; pct?: number }>({ n: 0, kind: 'fit' });
 export const dragPart = { ref: '' };
+// placing onto a line: R turns the flow round while the part sits on a line
+export const lineSnap = signal(false);
+export const lineFlip = signal(false);
 export const views = new Map<string, { z: number; px: number; py: number }>();
 export type Api = { sheetId: string } & Record<string, any>;
 export const D = signal<Api | null>(null);
+// phone layout: the phone shell draws its own bars around the canvas; the canvas offers touch gestures
+export const phone = signal(false);
+export const phoneEdit = signal(false); // phone: Edit pressed (otherwise a finger pans and taps only select)
+// set by the visible canvas: places the part being placed where the ghost stands (the phone's Place button)
+export const canvasHooks: { place?: () => boolean; hasGhost?: () => boolean; openProps?: () => void; openSheetProps?: () => void } = {};
+// phone: show the drawing sheet (frame and title block) on the canvas; off by default, exports still have it
+const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+export const phoneSheet = signal(lsGet('hydra.phone.sheet') === '1');
+export function setPhoneSheet(on: boolean) { phoneSheet.value = on; try { localStorage.setItem('hydra.phone.sheet', on ? '1' : '0'); } catch { } }
+export const ghostOn = signal(false);
 // isolate: show only the chosen items, the rest ghosted (onion layer)
 export const isolate = signal<{ sheet: string; ids: string[] } | null>(null);
 // collapsible side panes and auto-hiding bars (pinned = always shown)
@@ -51,7 +70,7 @@ let booted = false;
 export const loadPins = () => kvGet('ui.pins', null).then((v: any) => { if (v && typeof v === 'object') pins.value = { ...pins.value, ...v }; });
 export function initDesignerState() {
   if (booted) return; booted = true;
-  const sn = S.prefs.value.snap; opts.value = { grid: true, snap: sn.grid !== false, ortho: true, ports: true }; // fluid circuits are drawn orthogonally; the toggle is remembered once used
+  const sn = S.prefs.value.snap; opts.value = { grid: true, snap: sn.grid !== false, ortho: true, ports: true, blockers: false }; // fluid circuits are drawn orthogonally; the toggle is remembered once used
   kvGet('designer.recent', null).then((v: any) => { if (Array.isArray(v)) recentParts.value = v; });
   kvGet('designer.opts', null).then((v: any) => { if (v && typeof v === 'object') opts.value = { ...opts.value, ...v }; });
   kvGet('designer.dock', null).then((v: any) => { if (v && typeof v === 'object') dock.value = { ...dock.value, ...v }; });
@@ -65,29 +84,64 @@ export const GRID = (sh?: Sheet) => sh?.grid || 5;
 export const selIds = (sheet: string) => sel.value.sheet === sheet ? sel.value.ids : [];
 export const setSel = (sheet: string, ids: string[]) => { sel.value = { sheet, ids: [...new Set(ids)] }; };
 export function fmtQ(q: string, v: number) { if (v == null || !isFinite(v)) return '—'; const u = unitFor(S.prefs.value.unitSystem, q as any); return `${round(fromBase(q, u, v), 4)} ${u}`.trim(); }
-export function kindOf(sh: Sheet, id: string): 'comp' | 'pipe' | 'junc' | 'text' | 'encl' | null {
+export function kindOf(sh: Sheet, id: string): 'comp' | 'pipe' | 'junc' | 'text' | 'encl' | 'blk' | null {
   if (sh.components.some(x => x.id === id)) return 'comp'; if (sh.pipes.some(x => x.id === id)) return 'pipe'; if (sh.junctions.some(x => x.id === id)) return 'junc';
-  if (sh.texts.some(x => x.id === id)) return 'text'; if (sh.enclosures.some(x => x.id === id)) return 'encl'; return null;
+  if (sh.texts.some(x => x.id === id)) return 'text'; if (sh.enclosures.some(x => x.id === id)) return 'encl'; if ((sh.blockers || []).some(x => x.id === id)) return 'blk'; return null;
 }
 const edit = (sheetId: string, label: string, fn: (c: Sheet, d: S.Project) => void) => S.mutate(label, d => { const c = d.circuits[sheetId] as Sheet; if (c) fn(c, d); });
 
 // ---------- place ----------
 export function rememberPart(ref: string) { recentParts.value = [ref, ...recentParts.value.filter(r => r !== ref)].slice(0, 18); kvSet('designer.recent', recentParts.value); }
-export function addPart(sheetId: string, ref: string, x: number, y: number, rot = 0, mirror = false) {
+export function addPart(sheetId: string, ref: string, x: number, y: number, rot = 0, mirror = false, slot?: IL.Slot | null) {
   const g = geomOf(ref); const sh = sheetById(sheetId); if (!sh) return null;
   if (ref.startsWith('asm:')) ref = 'asmx:' + ref.slice(4);
   const [k, iid] = splitRef(ref); const lib = k === 'lib' ? libItem(iid) : null;
   if (isAsm(ref) && !canPlace(S.project.value, sheetId, iid)) { S.toast(t_('An assembly cannot be placed inside itself (or inside a sheet it contains)'), 'warn'); return null; }
-  const et = E.isElec(sh) && !isConn(ref) && !isAsm(ref) ? E.newElecTag(S.project.value, sh, g, E.projectTags(S.project.value)) : null; // electric sheets: IEC tags, PLC addresses, terminal numbers
+  const et = (E.isElec(sh) || g.domain === 'electrical') && !isConn(ref) && !isAsm(ref) ? E.newElecTag(S.project.value, sh, g, E.projectTags(S.project.value)) : null; // electric sheets: IEC tags, PLC addresses, terminal numbers
+  let ok = true;
   const tag = et ? et.tag : isConn(ref) ? nextLocalTag(sh, 'X') : isAsm(ref) ? nextLocalTag(sh, 'U') : nextTag(allTags(S.project.value), sh.circuitNo || 1, g.letter); const id = uid('c');
   // an assembly is dropped centred on the pointer (its anchor is the origin of its own sheet)
   if (isAsm(ref)) { const b = g.bb; x = Math.round((x - (b[0] + b[2]) / 2) / GRID(sh)) * GRID(sh); y = Math.round((y - (b[1] + b[3]) / 2) / GRID(sh)) * GRID(sh); }
-  edit(sheetId, 'Place ' + g.name, (c, d) => {
+  if (slot) { x = slot.x; y = slot.y; rot = slot.rot; mirror = false; }
+  const before = slot ? warnings(sheetId) : []; let auto = 0;
+  edit(sheetId, slot ? 'Place ' + g.name + ' on line' : 'Place ' + g.name, (c, d) => {
     c.components.push({ id, ref, tag, x, y, rot, mirror, values: isConn(ref) ? { kind: 'work', size: '' } : isAsm(ref) ? { ov: {} } : { ...defaults(g), ...(et?.values || {}) }, ...(et?.labelPos ? { labelPos: et.labelPos } : {}) } as Comp);
     if (lib) { d.library = d.library || []; const i = d.library.findIndex((x: any) => x.item_id === lib.item_id); if (i < 0) d.library.push(clone(lib)); else if ((d.library[i].version || 0) < (lib.version || 0)) d.library[i] = clone(lib); }
+    if (slot) { const comp = c.components.find(q => q.id === id)!; if (!IL.connectAtSlot(c, comp, slot)) ok = false; }
+    else if (dprefs().autoConnect) auto = AC.apply(c, [id]); // auto connect: aligned open ports of the same medium, same Undo step
   });
+  if (auto) S.toast(`${tag} ${t_('placed')} · ${auto} ${t_(auto === 1 ? 'line auto-connected' : 'lines auto-connected')}`, 'ok');
+  if (slot) { const th = throughNote(sh.type, ref); const nw = newWarning(sheetId, before, !!th);
+    S.toast(ok ? `${tag} ${t_(slot.mode === 'tee' ? 'teed off the line' : 'placed in the line')}. ${th || t_(slot.mode === 'tee' ? 'A short branch joins it to the line.' : 'The line runs through its two ports. Right-click it to turn the flow round.')}${nw}` : t_('Placed, but the line could not be joined. Draw the line to it by hand.'), ok && !nw ? 'ok' : 'warn'); }
   rememberPart(ref); setSel(sheetId, [id]); return id;
 }
+// a rule-check warning that a drop onto a line brought (e.g. a part put between a pump and its relief valve)
+const warnings = (sheetId: string) => { const sh = sheetById(sheetId); return sh ? ruleCheck(sh, S.project.value).filter(i => i.level === 'warn' || i.level === 'err').map(i => i.text) : []; };
+const newWarning = (sheetId: string, before: string[], openOk = false) => { const w = warnings(sheetId).find(x => !before.includes(x) && !(openOk && /open port/.test(x))); return w ? ' ' + t_('Check:') + ' ' + w + '.' : ''; };
+// a directional valve (or another part with more ports) goes in through its inlet and one work port; the rest stay open
+function throughNote(sheetType: string, ref: string) {
+  const f = IL.fitOf(ref, sheetType); if (!f || !f.open) return '';
+  const open = f.open.filter(p => p.domain !== 'electrical').map(p => p.name);
+  if (f.mode === 'tee') return `${t_('It is teed off the line by')} ${f.port.name}.${open.length ? ' ' + open.join(', ') + ' ' + t_(open.length > 1 ? 'are still open: draw their lines.' : 'is still open: draw its line.') : ''}`;
+  return `${f.up.name} ${t_('is on the feeding side and')} ${f.down.name} ${t_('on the far side.')}${open.length ? ' ' + open.join(', ') + ' ' + t_(open.length > 1 ? 'are still open: draw their lines.' : 'is still open: draw its line.') : ''} ${t_('R before you drop turns it round.')}`;
+}
+// move a part that has no lines yet onto a line (it is cut into the line, or teed off it)
+export function moveOntoLine(sheetId: string, id: string, slot: IL.Slot) {
+  let ok = true; let tag = ''; const before = warnings(sheetId);
+  edit(sheetId, 'Move onto line', c => { const comp = c.components.find(q => q.id === id); if (!comp) { ok = false; return; } tag = comp.tag; comp.x = slot.x; comp.y = slot.y; comp.rot = slot.rot; comp.mirror = false; if (!IL.connectAtSlot(c, comp, slot)) ok = false; });
+  const ref = sheetById(sheetId)?.components.find(q => q.id === id)?.ref || ''; const th = throughNote(sheetById(sheetId)?.type || '', ref);
+  const nw = newWarning(sheetId, before, !!th); S.toast(ok ? `${tag} ${t_(slot.mode === 'tee' ? 'teed off the line' : 'placed in the line')}.${th ? ' ' + th.replace(/ R before you drop turns it round\.$/, '') : ''}${nw}` : t_('Moved, but the line could not be joined'), ok && !nw ? 'ok' : 'warn');
+}
+export function reverseInLine(sheetId: string, id: string) {
+  edit(sheetId, 'Turn flow round', c => { const comp = c.components.find(q => q.id === id); if (comp) IL.reverseInLine(c, comp); });
+}
+
+/** set the colour use of these lines and every line joined to them (undefined = automatic) */
+export function setLineUse(sheetId: string, ids: string[], use: string | undefined) {
+  const sh = S.project.value?.circuits[sheetId] as Sheet | undefined; if (!sh) return; const all = new Set(LT.connectedLines(sh, ids));
+  edit(sheetId, use ? 'Line colour use' : 'Line colour use: automatic', c => { c.pipes.forEach(p => { if (all.has(p.id)) { if (use) p.use = use; else delete p.use; } }); });
+}
+export function setLineColorsOn(on: boolean) { const p = S.prefs.value; S.savePrefs({ ...p, lineColors: { ...LT.lineColorPrefs(p), on, set: true } }); }
 
 // ---------- split a pipe at a point → junction (works on a draft) ----------
 export function splitAt(c: Sheet, x: number, y: number, tol = 3): string | null {
@@ -105,6 +159,9 @@ export function splitAt(c: Sheet, x: number, y: number, tol = 3): string | null 
 export type PendEnd = End | { split: [number, number] };
 export function addPipe(sheetId: string, kind: Pipe['kind'], a: PendEnd, b: PendEnd, pts: number[][]) {
   let id = '';
+  // 0.8: fluid lines and wires never join: a line only ends on ports of its own kind (wires on electric terminals)
+  const sh0 = sheetById(sheetId); const bad = [a, b].some(e => { if (!e || !('c' in e) || !sh0) return false; const c = sh0.components.find(x => x.id === (e as any).c); const q = c ? geomOf(c.ref).ports.find(x => x.key === (e as any).p) : null; return !!q && !kindFitsPort(kind, q.domain); });
+  if (bad) { S.toast(t_(isWireKind(kind) ? 'A wire ends on an electric terminal — it cannot join a fluid port' : 'A fluid line cannot end on an electric terminal — draw a wire from the terminal'), 'warn'); return ''; }
   edit(sheetId, 'Draw ' + (kind === 'work' ? 'working' : kind) + ' line', c => {
     const res = (e: PendEnd): End => e && 'split' in e ? ((): End => { const j = splitAt(c, e.split[0], e.split[1]); return j ? { j } : null; })() : e as End;
     const A = res(a), B = res(b); id = uid('p');
@@ -137,6 +194,7 @@ export function deleteIds(sheetId: string, ids: string[]) {
     const touched = new Set<string>();
     c.pipes = c.pipes.filter(p => { const kill = set.has(p.id) || [p.a, p.b].some(e => e && (('c' in e && gone.has(e.c)) || ('j' in e && gone.has(e.j)))); if (kill) [p.a, p.b].forEach(e => { if (e && 'j' in e) touched.add(e.j); }); return !kill; });
     c.texts = c.texts.filter(x => !set.has(x.id)); c.enclosures = c.enclosures.filter(x => !set.has(x.id));
+    if (c.blockers?.some(b => set.has(b.id))) c.blockers = c.blockers.filter(b => !set.has(b.id));
     cleanJunctions(c, touched);
   });
   setSel(sheetId, []);
@@ -175,7 +233,7 @@ export function insertClip(sheetId: string, src: any, dx: number, dy: number, la
     const local = new Set(c.components.map(x => x.tag));
     cl.comps.forEach(x => { const id = uid('c'); map.set(x.id, id); const g = geomOf(x.ref);
       const tag = isConn(x.ref) || isAsm(x.ref) ? (local.has(x.tag) ? nextLocalTag({ ...c, components: [...c.components] } as Sheet, isConn(x.ref) ? 'X' : 'U') : x.tag) : nextTag(taken, c.circuitNo || 1, g.letter);
-      taken.add(tag); local.add(tag); c.components.push({ ...x, id, tag, x: x.x + offX, y: x.y + offY }); newIds.push(id); });
+      taken.add(tag); local.add(tag); const { pid: _p, xref: _x, ...rest } = x as Comp; c.components.push({ ...rest, id, tag, x: x.x + offX, y: x.y + offY }); newIds.push(id); }); // a copy gets its own unique ID and no links
     cl.libs.forEach(it => { d.library = d.library || []; if (!d.library.some((q: any) => q.item_id === it.item_id)) d.library.push(it); });
     cl.juncs.forEach(j => { const id = uid('j'); map.set(j.id, id); c.junctions.push({ id, x: j.x + offX, y: j.y + offY }); newIds.push(id); });
     const me = (e: End): End => !e ? null : 'c' in e ? { c: map.get(e.c)!, p: e.p } : { j: map.get(e.j)! };
@@ -220,17 +278,21 @@ export function mirrorSel(sheetId: string, ids: string[]) {
   transformSel(sheetId, ids, 'Mirror', (x, y) => [2 * cx - x, y], c => { c.rot = (360 - (c.rot || 0)) % 360; c.mirror = !c.mirror; });
 }
 export function moveIds(sheetId: string, ids: string[], dx: number, dy: number, label = 'Move') {
-  if (!dx && !dy) return; const set = new Set(ids);
+  if (!dx && !dy) return; const set = new Set(ids); let auto = 0;
   edit(sheetId, label, c => {
     const moved = new Set<string>();
     c.components.forEach(x => { if (set.has(x.id)) { x.x = Math.round((x.x + dx) * 100) / 100; x.y = Math.round((x.y + dy) * 100) / 100; moved.add(x.id); } });
     c.junctions.forEach(j => { if (set.has(j.id)) { j.x += dx; j.y += dy; moved.add(j.id); } });
     c.texts.forEach(t => { if (set.has(t.id)) { t.x += dx; t.y += dy; } });
     c.enclosures.forEach(e => { if (set.has(e.id)) { e.x += dx; e.y += dy; } });
+    (c.blockers || []).forEach(b => { if (set.has(b.id)) { b.x = round2(b.x + dx); b.y = round2(b.y + dy); } });
     const endIn = (e: End) => !!e && ('c' in e ? moved.has(e.c) : moved.has(e.j));
     c.pipes.forEach(p => { if (set.has(p.id) || (endIn(p.a) && endIn(p.b))) p.pts = p.pts.map(q => [q[0] + dx, q[1] + dy]); });
     c.pipes.forEach(p => { if (endIn(p.a) || endIn(p.b) || set.has(p.id)) p.pts = simplify(livePts(c, p)); });
+    const parts = c.components.filter(x => moved.has(x.id)).map(x => x.id);
+    if (parts.length && dprefs().autoConnect) auto = AC.apply(c, parts, { group: true });
   });
+  if (auto) S.toast(`${auto} ${t_(auto === 1 ? 'line auto-connected' : 'lines auto-connected')}`, 'ok');
 }
 export function alignSel(sheetId: string, ids: string[], how: 'left' | 'right' | 'top' | 'bottom' | 'hcentre' | 'vcentre' | 'hdist' | 'vdist') {
   const sh = sheetById(sheetId); if (!sh) return; const comps = sh.components.filter(c => ids.includes(c.id)); if (comps.length < 2) { S.toast('Select two or more parts to align', 'warn'); return; }
@@ -246,7 +308,55 @@ export function alignSel(sheetId: string, ids: string[], how: 'left' | 'right' |
     c.pipes.forEach(p => { if ([p.a, p.b].some(e => e && 'c' in e && moved.has(e.c))) p.pts = simplify(livePts(c, p)); });
   });
 }
-export function renumberTags(sheetId: string) { if (E.isElec(sheetById(sheetId))) { const pr = S.project.value; edit(sheetId, 'Renumber tags', c => E.renumberElec(c, pr)); S.toast('Tags renumbered — contacts follow their coil; linked parts keep their tags', 'ok'); return; } edit(sheetId, 'Renumber tags', c => renumber(c)); S.toast('Tags renumbered (ISO 1219-2: circuit · code letter · number)', 'ok'); }
+// ---------- snap to nearest grid ----------
+// The selection (or, with nothing selected, everything on the sheet) moves onto the grid: each part's reference point
+// (the point a part is placed by, the one Snap puts on the grid when a part is placed) to its nearest grid point, so
+// its ports line up with the parts placed on the grid exactly as if it had been placed there; junctions, texts, free
+// line ends and enclosure corners to their nearest grid point. Lines follow as in a move; a connector blocker on a
+// part's port moves with the part. Auto connect then joins the ports the snap lined up. One Undo step.
+const onGrid = (v: number, g: number) => Math.abs(v / g - Math.round(v / g)) * g < 0.011;
+const gsnap = (v: number, g: number) => round2(Math.round(v / g) * g);
+export function compSnapDelta(c: Comp, g: number): [number, number] { return [round2(gsnap(c.x, g) - c.x), round2(gsnap(c.y, g) - c.y)]; }
+export function snapToGrid(sheetId: string, ids: string[] = []) {
+  const sh = sheetById(sheetId); if (!sh) return { parts: 0, items: 0, auto: 0 }; const g = GRID(sh); const all = !ids.length; const set = new Set(ids); const inSel = (id: string) => all || set.has(id);
+  const dc = new Map<string, [number, number]>(); sh.components.forEach(c => { if (!inSel(c.id)) return; const d = compSnapDelta(c, g); if (Math.abs(d[0]) > 1e-6 || Math.abs(d[1]) > 1e-6) dc.set(c.id, d); });
+  const dj = new Map<string, [number, number]>(); sh.junctions.forEach(j => { if (!inSel(j.id)) return; const nx = gsnap(j.x, g), ny = gsnap(j.y, g); if (nx !== j.x || ny !== j.y) dj.set(j.id, [nx, ny]); });
+  const tx = sh.texts.filter(t => inSel(t.id) && (!onGrid(t.x, g) || !onGrid(t.y, g)));
+  const en = sh.enclosures.filter(e => inSel(e.id) && [e.x, e.y, e.x + e.w, e.y + e.h].some(v => !onGrid(v, g)));
+  const freeEnd = (p: Pipe) => inSel(p.id) && ((!p.a && p.pts.length && (!onGrid(p.pts[0][0], g) || !onGrid(p.pts[0][1], g))) || (!p.b && p.pts.length && (!onGrid(p.pts[p.pts.length - 1][0], g) || !onGrid(p.pts[p.pts.length - 1][1], g))));
+  const pf = sh.pipes.filter(freeEnd);
+  // a blocker sitting on a moved part's port goes with the part; the other selected blockers snap themselves
+  const portAt = new Map<string, [number, number]>(); sh.components.forEach(c => { const d = dc.get(c.id); if (d) compPorts(c).forEach(p => portAt.set(round2(p.wx) + ',' + round2(p.wy), d)); });
+  const blkMove = (b: { x: number; y: number }) => { for (const [k, d] of portAt) { const [px, py] = k.split(',').map(Number); if (Math.hypot(px - b.x, py - b.y) <= 0.6) return d; } return null; };
+  const bl = (sh.blockers || []).filter(b => blkMove(b) || (inSel(b.id) && (!onGrid(b.x, g) || !onGrid(b.y, g))));
+  const items = dj.size + tx.length + en.length + pf.length + bl.length;
+  if (!dc.size && !items) { S.toast(t_(all ? 'Everything on this sheet is on the grid already' : 'The selection is on the grid already'), 'info'); return { parts: 0, items: 0, auto: 0 }; }
+  // ports lined up before the snap and left without a line stay that way; the snap only joins what it lines up
+  const moved = [...dc.keys()]; const ac = dprefs().autoConnect; const skip = ac ? new Set(AC.plan(sh, sh.components.map(c => c.id)).map(x => AC.pairKey(x.a, x.b))) : undefined; let auto = 0;
+  edit(sheetId, all ? 'Snap all to grid' : 'Snap to grid', c => {
+    c.components.forEach(x => { const d = dc.get(x.id); if (d) { x.x = round2(x.x + d[0]); x.y = round2(x.y + d[1]); } });
+    c.junctions.forEach(j => { const q = dj.get(j.id); if (q) { j.x = q[0]; j.y = q[1]; } });
+    c.texts.forEach(t => { if (tx.some(q => q.id === t.id)) { t.x = gsnap(t.x, g); t.y = gsnap(t.y, g); } });
+    c.enclosures.forEach(e => { if (!en.some(q => q.id === e.id)) return; const x0 = gsnap(e.x, g), y0 = gsnap(e.y, g); const x1 = Math.max(x0 + Math.ceil(ENCL_MIN / g) * g, gsnap(e.x + e.w, g)), y1 = Math.max(y0 + Math.ceil(ENCL_MIN / g) * g, gsnap(e.y + e.h, g)); e.x = x0; e.y = y0; e.w = round2(x1 - x0); e.h = round2(y1 - y0); });
+    (c.blockers || []).forEach(b => { if (!bl.some(q => q.id === b.id)) return; const d = blkMove(b); if (d) { b.x = round2(b.x + d[0]); b.y = round2(b.y + d[1]); } else { b.x = gsnap(b.x, g); b.y = gsnap(b.y, g); } });
+    c.pipes.forEach(p => { if (!pf.some(q => q.id === p.id) || !p.pts.length) return; // a free line end onto the grid, its neighbouring segment kept square
+      if (!p.a) p.pts = reattach(p.pts, true, [gsnap(p.pts[0][0], g), gsnap(p.pts[0][1], g)]);
+      if (!p.b) { const e = p.pts[p.pts.length - 1]; p.pts = reattach(p.pts, false, [gsnap(e[0], g), gsnap(e[1], g)]); } });
+    const endIn = (e: End) => !!e && ('c' in e ? dc.has(e.c) : dj.has(e.j));
+    c.pipes.forEach(p => { if (endIn(p.a) || endIn(p.b) || pf.some(q => q.id === p.id)) p.pts = simplify(livePts(c, p)); });
+    if (moved.length && ac) auto = AC.apply(c, moved, { skip });
+  });
+  const n = dc.size; const msg = `${t_('Snapped')} ${n} ${t_(n === 1 ? 'part' : 'parts')}${items ? ` ${t_('and')} ${items} ${t_(items === 1 ? 'other item' : 'other items')}` : ''} ${t_('to the grid')}${auto ? ` · ${auto} ${t_(auto === 1 ? 'line auto-connected' : 'lines auto-connected')}` : ''}`;
+  S.toast(msg, 'ok'); return { parts: n, items, auto };
+}
+// ---------- resize an enclosure (handles on the canvas, or Width / Height in its properties) ----------
+export function resizeEnclosure(sheetId: string, id: string, r: { x?: number; y?: number; w?: number; h?: number }, label = 'Resize enclosure') {
+  const sh = sheetById(sheetId); const e0 = sh?.enclosures.find(e => e.id === id); if (!e0) return false;
+  const x = round2(r.x ?? e0.x), y = round2(r.y ?? e0.y), w = round2(Math.max(ENCL_MIN, r.w ?? e0.w)), h = round2(Math.max(ENCL_MIN, r.h ?? e0.h));
+  if (x === e0.x && y === e0.y && w === e0.w && h === e0.h) return false;
+  edit(sheetId, label, c => { const e = c.enclosures.find(q => q.id === id) as Encl | undefined; if (e) { e.x = x; e.y = y; e.w = w; e.h = h; } }); return true;
+}
+export function renumberTags(sheetId: string) { if (E.isElec(sheetById(sheetId))) { const pr = S.project.value; edit(sheetId, 'Renumber tags', c => E.renumberElec(c, pr)); S.toast('Tags renumbered — contacts follow their coil; linked parts keep their tags', 'ok'); return; } const pr2 = S.project.value; edit(sheetId, 'Renumber tags', c => { renumber(c); if (E.hasElecContent(c)) E.renumberElec({ ...c, components: c.components.filter(x => E.isElecPart(x)) } as Sheet, pr2); }); S.toast('Tags renumbered (ISO 1219-2: circuit · code letter · number)', 'ok'); }
 export function encloseSel(sheetId: string, ids: string[], label = '') {
   const sh = sheetById(sheetId); if (!sh) return; const comps = sh.components.filter(c => ids.includes(c.id)); if (!comps.length) { S.toast('Select the parts to enclose', 'warn'); return; }
   let b = [1e9, 1e9, -1e9, -1e9]; comps.forEach(c => { const q = xfBB(c, geomOf(c.ref).bb); b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[2]), Math.max(b[3], q[3])]; });
@@ -259,3 +369,13 @@ export function setComp(sheetId: string, id: string, label: string, fn: (c: Comp
 }
 export function inFrame(sh: Sheet, x: number, y: number) { if (isInfinite(sh)) return true; const [x0, y0, x1, y1] = drawArea(sh); return x >= x0 && y >= y0 && x <= x1 && y <= y1; }
 export { xfPoint };
+
+// ---------- connector blockers (stop auto connect at a port or on a path; invisible unless shown) ----------
+const round2 = (n: number) => Math.round(n * 100) / 100;
+export function addBlocker(sheetId: string, x: number, y: number, name = '') {
+  const id = uid('blk'); edit(sheetId, 'Add connector blocker', c => { (c.blockers ||= []).push({ id, x: round2(x), y: round2(y), ...(name ? { name } : {}) }); });
+  if (!opts.value.blockers) { opts.value = { ...opts.value, blockers: true }; saveOpts(); }
+  setSel(sheetId, [id]); return id;
+}
+export function setBlocker(sheetId: string, id: string, label: string, fn: (b: NonNullable<Sheet['blockers']>[number]) => void) { edit(sheetId, label, c => { const b = (c.blockers || []).find(q => q.id === id); if (b) fn(b); }); }
+export function toggleBlockers(v?: boolean) { opts.value = { ...opts.value, blockers: v ?? !opts.value.blockers }; saveOpts(); if (!opts.value.blockers) { const s0 = sel.value; const sh = sheetById(s0.sheet); if (sh?.blockers?.length) setSel(s0.sheet, s0.ids.filter(i => !sh.blockers!.some(b => b.id === i))); } }

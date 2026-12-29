@@ -1,0 +1,303 @@
+{
+ "parts": {
+  "s_basic_cyl/Power unit + actuator": {
+   "n": 9,
+   "kinds": [
+    "actuator",
+    "valve",
+    "pump",
+    "pressure",
+    "tank",
+    "tank",
+    "pass",
+    "tank",
+    "gauge"
+   ]
+  },
+  "s_regen/Regenerative circuit": {
+   "n": 7,
+   "kinds": [
+    "actuator",
+    "valve",
+    "pump",
+    "pressure",
+    "tank",
+    "tank",
+    "tank"
+   ]
+  },
+  "s_meter_out/Meter-out control": {
+   "n": 9,
+   "kinds": [
+    "actuator",
+    "flow",
+    "flow",
+    "valve",
+    "pump",
+    "pressure",
+    "tank",
+    "tank",
+    "tank"
+   ]
+  },
+  "s_press/Press hydraulics": {
+   "n": 11,
+   "kinds": [
+    "actuator",
+    "valve",
+    "pressure",
+    "accumulator",
+    "pump",
+    "pressure",
+    "gauge",
+    "thermal",
+    "tank",
+    "tank",
+    "tank"
+   ]
+  },
+  "s_pneu_recip/Air circuit": {
+   "n": 8,
+   "kinds": [
+    "actuator",
+    "valve",
+    "vent",
+    "vent",
+    "regulator",
+    "pass",
+    "compressor",
+    "vent"
+   ]
+  },
+  "s_sequence/Two-cylinder hydraulics": {
+   "n": 10,
+   "kinds": [
+    "actuator",
+    "valve",
+    "actuator",
+    "valve",
+    "tank",
+    "tank",
+    "pump",
+    "pressure",
+    "tank",
+    "tank"
+   ]
+  }
+ },
+ "summaries": {
+  "s_basic_cyl": {
+   "events": [
+    {
+     "t": 0.2,
+     "tag": "1V1",
+     "pos": "a"
+    },
+    {
+     "t": 3,
+     "tag": "1V1",
+     "pos": "b"
+    }
+   ],
+   "classic": {
+    "sheet": "Power unit + actuator",
+    "engine": "classic",
+    "t": 6,
+    "peak_bar": 161,
+    "actuators": [
+     {
+      "tag": "1A1",
+      "end": "retracted",
+      "pos_mm": 0,
+      "vmax_mm_s": 468,
+      "extended_at": [
+       2.6
+      ],
+      "retracted_at": [
+       4.64
+      ]
+     }
+    ],
+    "events": [
+     "0.2s 1V1\u2192a",
+     "3s 1V1\u2192b"
+    ],
+    "warnings": [
+     "1A1: 161.0 bar \u2014 above its rated 160.0 bar"
+    ],
+    "medium": "hydraulic"
+   },
+   "core": {
+    "sheet": "Power unit + actuator",
+    "engine": "hydra-core",
+    "t": 6,
+    "peak_bar": 161,
+    "actuators": [
+     {
+      "tag": "1A1",
+      "end": "retracted",
+      "pos_mm": 0,
+      "vmax_mm_s": 499,
+      "extended_at": [
+       2.59
+      ],
+      "retracted_at": [
+       4.64
+      ]
+     }
+    ],
+    "events": [
+     "0.2s 1V1\u2192a",
+     "3s 1V1\u2192b"
+    ],
+    "warnings": [
+     "1A1: 161.0 bar \u2014 above its rated 160.0 bar"
+    ],
+    "medium": "hydraulic"
+   }
+  },
+  "s_regen": {
+   "events": [
+    {
+     "t": 0.2,
+     "tag": "1V1",
+     "pos": "a"
+    },
+    {
+     "t": 3,
+     "tag": "1V1",
+     "pos": "b"
+    }
+   ],
+   "classic": {
+    "sheet": "Regenerative circuit",
+    "engine": "classic",
+    "t": 6,
+    "peak_bar": 161,
+    "actuators": [
+     {
+      "tag": "1A1",
+      "end": "retracted",
+      "pos_mm": 0,
+      "vmax_mm_s": 390,
+      "extended_at": [
+       1.97
+      ],
+      "retracted_at": [
+       4.65
+      ]
+     }
+    ],
+    "events": [
+     "0.2s 1V1\u2192a",
+     "3s 1V1\u2192b"
+    ],
+    "warnings": [
+     "Line 1A1.A \u2013 1V1.A: 5.8 m/s \u2014 above 5 m/s for a pressure line (increase the line size)",
+     "1A1: 161.0 bar \u2014 above its rated 160.0 bar"
+    ],
+    "medium": "hydraulic"
+   },
+   "core": {
+    "sheet": "Regenerative circuit",
+    "engine": "hydra-core",
+    "t": 6,
+    "peak_bar": 161,
+    "actuators": [
+     {
+      "tag": "1A1",
+      "end": "retracted",
+      "pos_mm": 0,
+      "vmax_mm_s": 427,
+      "extended_at": [
+       1.97
+      ],
+      "retracted_at": [
+       4.64
+      ]
+     }
+    ],
+    "events": [
+     "0.2s 1V1\u2192a",
+     "3s 1V1\u2192b"
+    ],
+    "warnings": [
+     "Line 1A1.A \u2013 1V1.A: 5.8 m/s \u2014 above 5 m/s for a pressure line (increase the line size)",
+     "1A1: 161.0 bar \u2014 above its rated 160.0 bar"
+    ],
+    "medium": "hydraulic"
+   }
+  },
+  "s_meter_out": {
+   "events": [
+    {
+     "t": 0.2,
+     "tag": "1V1",
+     "pos": "a"
+    },
+    {
+     "t": 3,
+     "tag": "1V1",
+     "pos": "b"
+    }
+   ],
+   "classic": {
+    "sheet": "Meter-out control",
+    "engine": "classic",
+    "t": 6,
+    "peak_bar": 161,
+    "actuators": [
+     {
+      "tag": "1A1",
+      "end": "retracted",
+      "pos_mm": 0,
+      "vmax_mm_s": 213,
+      "extended_at": [
+       2.64
+      ],
+      "retracted_at": [
+       4.69
+      ]
+     }
+    ],
+    "events": [
+     "0.2s 1V1\u2192a",
+     "3s 1V1\u2192b"
+    ],
+    "warnings": [
+     "1A1: 161.0 bar \u2014 above its rated 160.0 bar"
+    ],
+    "medium": "hydraulic"
+   },
+   "core": {
+    "sheet": "Meter-out control",
+    "engine": "hydra-core",
+    "t": 6,
+    "peak_bar": 161,
+    "actuators": [
+     {
+      "tag": "1A1",
+      "end": "retracted",
+      "pos_mm": 0,
+      "vmax_mm_s": 233,
+      "extended_at": [
+       2.64
+      ],
+      "retracted_at": [
+       4.69
+      ]
+     }
+    ],
+    "events": [
+     "0.2s 1V1\u2192a",
+     "3s 1V1\u2192b"
+    ],
+    "warnings": [
+     "1A1: 161.0 bar \u2014 above its rated 160.0 bar"
+    ],
+    "medium": "hydraulic"
+   }
+  }
+ },
+ "note": "Recorded 2026-12-28 from the sim-0.8 build before the classic solver was removed: part lists of the fluid samples, and the AI simSummary of a valve script on hydra-core and on the classic solver (the old comparison). tests/engine/m2_coresim.ts reads this file."
+}

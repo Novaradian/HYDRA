@@ -10,6 +10,15 @@ HYDRA.exe is the same offline web build (`dist/HYDRA`) in a native WebView2 wind
 - `.hydra` file association: double-clicking a project opens it in HYDRA.
 - Works offline. The installer embeds the WebView2 bootstrapper for Windows 10 PCs that lack WebView2 (Windows 11 has it).
 
+## Simulation engine inside the exe (0.8)
+- The exe runs the same hydra-core engine as the browser build: Rust compiled to WebAssembly, run by WebView2.
+  Measured on the 27 golden circuits it runs 26 to 600 times faster than real time, so the exe needs no separate native engine yet.
+- The GitHub workflow rebuilds the engine from `hydra-core/` and runs its tests before the web build, so the exe never ships an old engine file.
+- Building on your own PC: add the WebAssembly target once (`rustup target add wasm32-unknown-unknown`), then in `hydra-core`:
+  `cargo build --release --target wasm32-unknown-unknown -p hydra-wasm` and copy `target/wasm32-unknown-unknown/release/hydra_wasm.wasm`
+  to `app/assets/engine/hydra_core.wasm` before `npm run build`.
+- Not done yet: linking hydra-core natively into the exe (planned in the engine spec for 10x real time on very large circuits).
+
 ## Easiest: GitHub Actions (free, nothing to install)
 1. Push this repository to GitHub.
 2. **Actions** tab → **Build HYDRA (Windows)** → **Run workflow**.

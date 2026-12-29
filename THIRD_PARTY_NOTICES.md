@@ -3,7 +3,7 @@
 The built app (`dist/HYDRA`, the release zip) bundles the open-source components below. The full licence texts are in
 `lib/LICENSES.txt` inside the built app, which `app/build.mjs` writes from each package at build time.
 
-## Libraries (in `lib/hydra-vendor.js`, `lib/hydra-blockly.js` and `app/hydra-home.js`)
+## Libraries (in `lib/hydra-vendor.js`, `lib/hydra-blockly.js`, `lib/hydra-pdf.js` and `app/hydra-home.js`)
 | Package | Licence |
 |---|---|
 | preact, @preact/signals, @preact/signals-core | MIT |
@@ -22,6 +22,7 @@ The built app (`dist/HYDRA`, the release zip) bundles the open-source components
 | exceljs | MIT |
 | graphology, graphology-components | MIT |
 | blockly (and its media files in `lib/blockly-media`) | Apache-2.0 |
+| pdfjs-dist (pdf.js, Mozilla; in `lib/hydra-pdf.js`, reads circuit PDFs on import) | Apache-2.0 |
 
 Exact versions: `lib/VERSIONS.txt` in the built app.
 

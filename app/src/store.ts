@@ -17,13 +17,15 @@ export type Project = {
   rootId: string; nodes: Record<string, NodeT>; circuits: Record<string, any>; programs: Record<string, any>;
   library: any[]; registry: { nextId: number; tags: Record<string, any> }; stars: Star[]; thumbnails: Record<string, string>;
 };
-export type Prefs = { unitSystem: UnitSystem; snap: { grid: boolean; endpoint: boolean; ortho: boolean }; autosaveSec: number; sheetSize: string; lineWeight: number; confirmDelete: boolean; language: string; shortcuts: Record<string, string>; customTab: { name: string; items: string[] }; toolMode: 'popout' | 'overlay'; sim: SimPrefs; graphAuto?: boolean; graphPop?: boolean; overview?: boolean };
+export type Prefs = { unitSystem: UnitSystem; snap: { grid: boolean; endpoint: boolean; ortho: boolean }; autosaveSec: number; sheetSize: string; lineWeight: number; confirmDelete: boolean; language: string; shortcuts: Record<string, string>; customTab: { name: string; items: string[] }; toolMode: 'popout' | 'overlay'; sim: SimPrefs; graphAuto?: boolean; graphPop?: boolean; overview?: boolean; lineColors?: { on: boolean; set?: boolean; exports: boolean; legend: boolean; uses: { id: string; name: string; color: string; builtin?: boolean }[] }; designer?: DesignerPrefs };
+// Designer: auto connect, grid ruler + reference lines, EPLAN-style cross-reference text (unset = default)
+export type DesignerPrefs = { autoConnect?: boolean; ruler?: boolean; refLines?: boolean; refHideSim?: boolean; refHidePrint?: boolean; xrefText?: boolean };
 // simulation display: flow arrows on the lines and the hover tooltip
 export type SimPrefs = { anim: boolean; len: number; width: number; size: number; count: number; speed: number; color: 'pressure' | 'ink' | 'accent' | 'white'; tooltip: boolean; alerts: boolean };
 export const defaultSimPrefs: SimPrefs = { anim: true, len: 3, width: 2.4, size: 100, count: 4, speed: 100, color: 'ink', tooltip: true, alerts: true };
-export type Settings = { theme: 'light' | 'contrast'; themeId?: string; paperFollow?: boolean; brightness: number; contrast: number; fontScale: number; blur: number; reduceTransparency: boolean; reduceMotion: boolean; tileSize: 'small' | 'medium' | 'large'; solver: { dt: number; tol: number; oil: string; temp: number; density: number; viscosity: number }; elecSolver: boolean; renderQuality: 'high' | 'balanced' | 'fast'; hwAccel: boolean; folderName: string; recoveryCopies: number; showIds: boolean };
+export type Settings = { theme: 'light' | 'contrast'; themeId?: string; paperFollow?: boolean; brightness: number; contrast: number; fontScale: number; blur: number; reduceTransparency: boolean; reduceMotion: boolean; tileSize: 'small' | 'medium' | 'large'; solver: { dt: number; tol: number; oil: string; temp: number; density: number; viscosity: number; /** saved by builds that had a second solver ('classic' / 'hydra-core'); ignored: every run is hydra-core */ engine?: string; engineThread?: boolean; /** neural networks: used or not, and learning while you work (Dec 28: older saves may still carry health / guide flags, ignored) */ nn?: Partial<Record<'flow' | 'smooth' | 'specs' | 'pdf', boolean>> & { learn?: Partial<Record<'flow' | 'smooth' | 'specs' | 'pdf', boolean>>; /** Dec 28 (evening): Neural network learning On / Off (absent = on) */ learning?: boolean } }; elecSolver: boolean; elecSet?: boolean; renderQuality: 'high' | 'balanced' | 'fast'; hwAccel: boolean; folderName: string; recoveryCopies: number; showIds: boolean };
 export const defaultPrefs: Prefs = { unitSystem: 'SI-bar', snap: { grid: true, endpoint: true, ortho: false }, autosaveSec: 60, sheetSize: 'A3', lineWeight: 0.5, confirmDelete: true, language: 'en', shortcuts: {}, customTab: { name: 'Custom', items: ['tool.valve', 'tool.symbol', 'menu.calc'] }, toolMode: 'popout', sim: { anim: true, len: 3, width: 2.4, size: 100, count: 4, speed: 100, color: 'ink', tooltip: true, alerts: true } };
-export const defaultSettings: Settings = { theme: 'light', brightness: 100, contrast: 100, fontScale: 100, blur: 20, reduceTransparency: false, reduceMotion: false, tileSize: 'medium', solver: { dt: 1, tol: 1e-6, oil: 'ISO VG 46', temp: 40, density: 870, viscosity: 46 }, elecSolver: false, renderQuality: 'high', hwAccel: true, folderName: '', recoveryCopies: 20, showIds: false };
+export const defaultSettings: Settings = { theme: 'light', brightness: 100, contrast: 100, fontScale: 100, blur: 20, reduceTransparency: false, reduceMotion: false, tileSize: 'medium', solver: { dt: 1, tol: 1e-6, oil: 'ISO VG 46', temp: 40, density: 870, viscosity: 46 }, elecSolver: true, renderQuality: 'high', hwAccel: true, folderName: '', recoveryCopies: 20, showIds: false };
 
 export const project = signal<Project | null>(null);
 export const dirty = signal(false);
@@ -35,7 +37,7 @@ export const recents = signal<any[]>([]);
 export const checkpoints = signal<any[]>([]);
 export const customLib = signal<any[]>([]);
 export const customFolders = signal<string[]>([]);
-export const workspace = signal<'hydraulic' | 'electrical' | 'plc'>('hydraulic');
+export const workspace = signal<'hydraulic' | 'pneumatic' | 'electrical' | 'plc'>('hydraulic');
 export type Sel = { kind: 'std' | 'custom' | 'sample' | 'node' | 'recent' | 'checkpoint'; ids: string[] } | null;
 export const selection = signal<Sel>(null);
 export type Tab = { id: string; title: string; kind: 'home' | 'designer'; designer?: 'hydraulic' | 'electric' | 'logic' | 'panel'; nodeId?: string; docKey?: string; ctx?: { host: string; inst: string } };
@@ -82,12 +84,15 @@ export const canUndo = computed(() => (histVer.value, undoStack.length > 0));
 export const canRedo = computed(() => (histVer.value, redoStack.length > 0));
 // simulation running on the visible sheet: editing is locked until it stops
 export const editLock = signal<string | null>(null);
+export const afterMutate: ((next: Project, prev: Project) => ((d: Project) => void) | null)[] = [];
 export function mutate(label: string, recipe: (d: Project) => void, opt?: { ignoreLock?: boolean }) {
   if (!project.value) return;
   if (readOnly.value) { toast('Read-only project — turn off Read-only on the Home tab to edit', 'warn'); return; }
   if (editLock.value && !opt?.ignoreLock) { toast(editLock.value, 'warn'); return; }
-  const [next, p, inv] = produceWithPatches(project.value, recipe as any);
+  let [next, p, inv] = produceWithPatches(project.value, recipe as any);
   if (!p.length) return;
+  // follow-up fixes that belong to the same Undo step (e.g. unique part IDs for parts a change added)
+  for (const hk of afterMutate) { const fix = hk(next as Project, project.value); if (!fix) continue; const [n2, p2, i2] = produceWithPatches(next, fix as any); if (p2.length) { next = n2; p = [...p, ...p2]; inv = [...i2, ...inv]; } }
   undoStack.push({ label, p, inv }); if (undoStack.length > 200) undoStack.shift(); redoStack.length = 0;
   batch(() => { project.value = next as Project; dirty.value = true; histVer.value++; });
 }
@@ -246,6 +251,7 @@ export function libUpdate(id: string, patch: any, bump = true) {
 export async function loadProfile() {
   const pp: any = await kvGet('prefs', {}); prefs.value = { ...clone(defaultPrefs), ...pp, sim: { ...defaultPrefs.sim, ...(pp.sim || {}) } };
   const s = await kvGet('settings', {} as any); settings.value = { ...clone(defaultSettings), ...s, solver: { ...defaultSettings.solver, ...(s.solver || {}) } };
+  if (!s.elecSet) settings.value = { ...settings.value, elecSolver: true }; // electric simulation is on unless the user switched it off themselves (older saves had it off by default)
   const gs = await kvGet<Star[] | null>('globalStars', null); globalStars.value = gs ?? DEFAULT_STARS(); if (!gs) saveGlobalStars();
   customFolders.value = await kvGet('customFolders', []);
   workspace.value = await kvGet('workspace', 'hydraulic');

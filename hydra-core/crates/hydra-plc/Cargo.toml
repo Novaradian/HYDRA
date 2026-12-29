@@ -1,0 +1,8 @@
+[package]
+name = "hydra-plc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "HYDRA PLC: IEC 61131-3 Structured Text compiler and bytecode virtual machine"
+
+[dependencies]

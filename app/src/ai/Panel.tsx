@@ -7,7 +7,7 @@ import * as S from '../store';
 import { t } from '../i18n';
 import { Icon, Btn } from '../ui/common';
 import { D, sel, rightTab } from '../designer/state';
-import { aiSettings, aiOn, isDesktop, LOCKED, saveAiSettings, type AiSettings } from './settings';
+import { aiSettings, aiOn, isDesktop, isPhone, LOCKED, saveAiSettings, type AiSettings } from './settings';
 import { panelOpen, pinned, setPinned, mode, thread, busy, send, status, STATUS_TEXT, togglePanel, planOf, sheetInfo, patchItem, provider, providerList, appliedOnce, push, type Item, type Question, type BomRow, type Mode } from './session';
 import { aiLog, mcpLast, MCP_ACTIVE_MS, userApply, userDiscard, propose } from './api';
 import { stopRun } from './providers';
@@ -25,7 +25,7 @@ export function AiLauncher() {
 // ---------- the panel: floating unless pinned into the designer's right dock ----------
 export function AiHost() {
   if (!aiOn.value || !panelOpen.value) return null;
-  if (pinned.value && D.value) return null; // shown as the AI tab of the right dock
+  if (pinned.value && D.value && !document.documentElement.classList.contains('m-phone')) return null; // shown as the AI tab of the right dock
   return <div class="aipanel float" role="dialog" aria-label="HYDRA AI"><AiPanel /></div>;
 }
 const MODES: [Mode, string][] = [['build', 'Build'], ['ask', 'Ask'], ['fix', 'Fix errors'], ['plc', 'PLC logic']];
@@ -193,7 +193,8 @@ export function AiSettingsTab({ draft: d, set }: { draft: AiSettings; set: (s: A
         <Row on={d.mcp} set={u('mcp')} label="MCP server for Claude Desktop" note="Listens on 127.0.0.1 only (this PC)." />
         {d.mcp && <div class="aiset-radios"><span class="lbl">{t('What the AI app may do')}</span>
           {([['read', 'Read only'], ['approve', 'Edit — waits for Apply'], ['free', 'Edit freely — one undo step per change']] as const).map(([k, l]) => <label><input type="radio" name="mcpperm" checked={d.mcpPerm === k} onChange={() => set({ ...d, mcpPerm: k })} />{t(l)}</label>)}</div>}
-      </> : <p class="muted small">{t('Connecting Claude Code, Codex or Claude Desktop needs the desktop app, HYDRA.exe. This copy runs in the browser.')}</p>}
+      </> : isPhone() ? <label class="fld"><span class="lbl">{t('Default AI')}</span><select class="in" value={d.provider} onChange={(e: any) => set({ ...d, provider: e.target.value })}><option value="none">{t('None')}</option>{providerList().map(p => <option value={p.id}>{p.label}</option>)}</select></label>
+      : <p class="muted small">{t('Connecting Claude Code, Codex or Claude Desktop needs the desktop app, HYDRA.exe. This copy runs in the browser.')}</p>}
       <h4>{t('Privacy & safety')}</h4>
       <Row on={d.askApply} set={u('askApply')} label="Ask before every Apply" />
       <Row on={d.verify} set={u('verify')} label="Verify with the solver before Apply" />

@@ -2,13 +2,14 @@
 import Fuse from 'fuse.js';
 import * as S from '../store';
 import { STD } from '../symbols';
+import { packItems } from '../library/packs';
 import { geomOf } from '../designer/geom';
 import { fieldsFor, defaults } from '../designer/fields';
 import { normRef, partGeom, portLabel, fmtValue, aiUnit } from './core';
 
 type Entry = { ref: string; name: string; domain: string; category: string; cls: string; tags: string[] };
 function entries(): Entry[] {
-  const std = [...STD, ...S.stdValveItems.value].filter((x: any) => x.domain !== 'electrical')
+  const std = [...STD, ...S.stdValveItems.value, ...packItems.value].filter((x: any) => x.domain !== 'electrical')
     .map((x: any) => ({ ref: 'std:' + x.id, name: x.name, domain: x.domain, category: x.category, cls: x.cls, tags: x.tags || [] }));
   const lib = S.customLib.value.filter((it: any) => (it.definition?.domain || it.domain) !== 'electrical')
     .map((it: any) => ({ ref: 'lib:' + it.item_id, name: it.name || it.definition?.name || it.item_id, domain: it.definition?.domain || it.domain || '', category: 'Custom', cls: it.type || '', tags: it.tags || [] }));

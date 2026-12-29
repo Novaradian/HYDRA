@@ -1,0 +1,187 @@
+{
+ "testCircuits": [
+  "g14",
+  "g14~1",
+  "g14~2",
+  "g14~3",
+  "g14~4",
+  "g16",
+  "g16~1",
+  "g16~2",
+  "g16~3",
+  "g16~4",
+  "g21",
+  "g21~1",
+  "g21~2",
+  "g21~3",
+  "g21~4",
+  "g23",
+  "g23~1",
+  "g23~2",
+  "g23~3",
+  "g23~4",
+  "g5",
+  "g5~1",
+  "g5~2",
+  "g5~3",
+  "g5~4",
+  "g7",
+  "g7~1",
+  "g7~2",
+  "g7~3",
+  "g7~4",
+  "s_press/Press hydraulics",
+  "s_press/Press hydraulics~1",
+  "s_press/Press hydraulics~2",
+  "s_press/Press hydraulics~3",
+  "s_press/Press hydraulics~4"
+ ],
+ "rowsTrain": 867722,
+ "rowsTest": 187489,
+ "flowdir": {
+  "train": {
+   "physicsOnly": {
+    "all": {
+     "frames": 867722,
+     "right": 0.9644,
+     "wrongWay": 0.00069,
+     "arrowButStops": 0.03021,
+     "missedArrow": 0.00467
+    },
+    "classic": {
+     "frames": 430544,
+     "right": 0.9637,
+     "wrongWay": 0.00063,
+     "arrowButStops": 0.03098,
+     "missedArrow": 0.00473
+    },
+    "core": {
+     "frames": 437178,
+     "right": 0.9652,
+     "wrongWay": 0.00075,
+     "arrowButStops": 0.02946,
+     "missedArrow": 0.00461
+    }
+   },
+   "withNetwork": {
+    "all": {
+     "frames": 867722,
+     "right": 0.9821,
+     "wrongWay": 0.00055,
+     "arrowButStops": 0.01102,
+     "missedArrow": 0.00633
+    },
+    "classic": {
+     "frames": 430544,
+     "right": 0.9818,
+     "wrongWay": 0.0005,
+     "arrowButStops": 0.01144,
+     "missedArrow": 0.00625
+    },
+    "core": {
+     "frames": 437178,
+     "right": 0.9824,
+     "wrongWay": 0.00059,
+     "arrowButStops": 0.0106,
+     "missedArrow": 0.00641
+    }
+   },
+   "hiddenShare": 0.0209
+  },
+  "test": {
+   "physicsOnly": {
+    "all": {
+     "frames": 187489,
+     "right": 0.9541,
+     "wrongWay": 0.00096,
+     "arrowButStops": 0.03796,
+     "missedArrow": 0.00696
+    },
+    "classic": {
+     "frames": 92977,
+     "right": 0.9538,
+     "wrongWay": 0.00103,
+     "arrowButStops": 0.03821,
+     "missedArrow": 0.00695
+    },
+    "core": {
+     "frames": 94512,
+     "right": 0.9544,
+     "wrongWay": 0.00089,
+     "arrowButStops": 0.03771,
+     "missedArrow": 0.00697
+    }
+   },
+   "withNetwork": {
+    "all": {
+     "frames": 187489,
+     "right": 0.9713,
+     "wrongWay": 0.0003,
+     "arrowButStops": 0.01359,
+     "missedArrow": 0.01481
+    },
+    "classic": {
+     "frames": 92977,
+     "right": 0.9724,
+     "wrongWay": 0.00033,
+     "arrowButStops": 0.01335,
+     "missedArrow": 0.01396
+    },
+    "core": {
+     "frames": 94512,
+     "right": 0.9702,
+     "wrongWay": 0.00028,
+     "arrowButStops": 0.01383,
+     "missedArrow": 0.01565
+    }
+   },
+   "hiddenShare": 0.0322
+  },
+  "nodes": 305,
+  "weights": 21699
+ },
+ "smooth": {
+  "train": {
+   "all": {
+    "rawRms": 0.03199,
+    "average50msRms": 0.03684,
+    "networkRms": 0.03014,
+    "networkBetterThanAverage": 0.116
+   },
+   "classic": {
+    "rawRms": 0.03282,
+    "average50msRms": 0.03651,
+    "networkRms": 0.03398,
+    "networkBetterThanAverage": 0.118
+   },
+   "core": {
+    "rawRms": 0.03116,
+    "average50msRms": 0.03717,
+    "networkRms": 0.0258,
+    "networkBetterThanAverage": 0.114
+   }
+  },
+  "test": {
+   "all": {
+    "rawRms": 0.03515,
+    "average50msRms": 0.0419,
+    "networkRms": 0.03619,
+    "networkBetterThanAverage": 0.183
+   },
+   "classic": {
+    "rawRms": 0.03551,
+    "average50msRms": 0.04157,
+    "networkRms": 0.0417,
+    "networkBetterThanAverage": 0.181
+   },
+   "core": {
+    "rawRms": 0.0348,
+    "average50msRms": 0.04223,
+    "networkRms": 0.02978,
+    "networkBetterThanAverage": 0.185
+   }
+  },
+  "nodes": 211,
+  "weights": 10753
+ }
+}

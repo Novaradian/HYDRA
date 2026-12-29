@@ -1,0 +1,24 @@
+{
+  "note": "Your decisions on golden rows that need one. Add an entry per row: decision \"accept\" or \"reject\", your note, and the largest differences you saw (maxDiff per probe, from the report). An accepted row counts as accepted only while every probe's difference stays within 10 % of what you accepted; if it grows, the row needs your decision again. hydra-core becomes the default engine only when no row needs a decision. 2026-12-17: Jigs said \"make all the decisions\" for 0.8, so Claude decided the rows below after rechecking; each note gives the reason.",
+  "rows": [
+    {
+      "id": 8,
+      "decision": "accept",
+      "note": "Decided by Claude on Jigs's instruction (2026-12-17, 'make all the decisions'; his pick was 'recheck'). Rechecked: the lowering ring is a 33 Hz load/oil-column bounce that hydra-core resolves at any tolerance and that v0.8.0 also shows as its step shrinks (same 13.6 bar average); the start-up settle in v0.8.0 depends on its step size while hydra-core's does not. hydra-core's curve is taken as the reference.",
+      "date": "2026-12-17",
+      "maxDiff": {
+        "x": 0.836,
+        "pA": 7.621,
+        "pB": 1.907,
+        "pP": 7.663
+      }
+    },
+    {
+      "id": "30",
+      "decision": "accept",
+      "coreCycle_s": 22.94,
+      "date": "2026-12-28",
+      "note": "Decided by Claude on Jigs's instruction (2026-12-17, 'make all the decisions'; his pick was 'accept hydra-core'). hydra-core's cycle (22.92 s) does not change with a 100 times tighter tolerance. v0.8.0's cycle moves towards it as its step shrinks: 27.82 s at its default step, 23.32 s at 0.2 ms, 22.48 s at 0.1 ms. Most of the old difference was decompress (S8), where v0.8.0's default step stops before its flows balance. Fast approach (S4) is a counterbalance/platen chatter at about 8 Hz in both engines; its average speed is not checkable by hand and differs by up to 15 % between the engines. 2026-12-28: 22.92 s -> 22.94 s after the engine fix that makes the suction strainer h_filter_suction feed the pump (before, it was dropped and the pump drew straight from the tank). Jigs said 'make the changes' for the backtest bug fixes; nothing else in the cycle changed."
+    }
+  ]
+}

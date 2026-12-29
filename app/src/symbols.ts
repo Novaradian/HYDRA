@@ -86,7 +86,19 @@ const TWINS: StdItem[] = [
   ...twin(byId('p_shuttle'), 'h_shuttle', 'Shuttle valve, hydraulic', 'hydraulic', 'Non-return & flow', ['shuttle', 'OR', 'hydraulic']),
   ...twin(byId('h_cyl_cush_adj'), 'p_cyl_cush_adj', 'Cylinder, double-acting, adjustable cushioning both ends (pneumatic)', 'pneumatic', 'Actuators', ['cylinder', 'cushioning', 'adjustable', 'pneumatic'])
 ].map(i => i.id === 'p_cyl_cush_adj' ? { ...i, specs: i.specs.map(x => x.key === 'bore' ? { ...x, value: 50 } : x.key === 'rod' ? { ...x, value: 20 } : x.key === 'stroke' ? { ...x, value: 200 } : x) } : i);
-export const STD: StdItem[] = [...BASE, ...EXTRA, ...TWINS];
+// 0.8: say "hydraulic" / "air" in the names and tags of pumps and motors, so a search for
+// "hydraulic motor", "hydromotor" or "air motor" finds them (ids are unchanged).
+function findable(it: StdItem): StdItem {
+  const add = (t: string[]) => { it.tags = [...new Set([...(it.tags || []), ...t])]; };
+  if (it.domain === 'hydraulic') {
+    if (it.cls === 'motor') { it.name = it.name.replace(/^Motor, /, 'Hydraulic motor, '); add(['hydraulic motor', 'hydromotor', 'hydro motor', 'oil motor', 'rotary actuator']); }
+    else if (it.cls === 'pump') { it.name = it.name.replace(/^Pump, /, 'Hydraulic pump, ').replace(/^Double pump, /, 'Hydraulic double pump, '); add(['hydraulic pump']); }
+    else if (it.cls === 'pumpmotor') { it.name = it.name.replace(/^Pump \/ motor, /, 'Hydraulic pump / motor, '); add(['hydraulic pump', 'hydraulic motor', 'hydromotor']); }
+    else if (it.cls === 'rotary') add(['hydraulic motor', 'rotary actuator', 'hydraulic rotary actuator']);
+  } else if (it.domain === 'pneumatic' && (it.cls === 'motor' || it.cls === 'rotary')) add(['air motor', 'pneumatic motor', 'pneumatic rotary actuator']);
+  return it;
+}
+export const STD: StdItem[] = [...BASE, ...EXTRA, ...TWINS].map(findable);
 export type StdValve = VSpec;
 export const STD_VALVES: StdValve[] = VALVES;
 export const stdValveDef = (v: StdValve, _nd?: any) => valveDefFromSpec(v);
@@ -164,5 +176,5 @@ export const SAMPLES: Sample[] = [
   { id: 's_pneu_recip', name: 'Pneumatic reciprocation (5/2)', domain: 'pneumatic', category: 'Pneumatic basics', description: 'A 5/2 pilot-solenoid valve drives a double-acting cylinder from an air preparation unit with silenced exhausts.', sheets: [{ name: 'Air circuit', type: 'pneumatic' }], parts: ['p_compressor', 'p_filter', 'p_regulator', 'v_p52', 'h_cyl_double', 'p_silencer'] },
   { id: 's_dol', name: 'Motor starter, direct on line', domain: 'electrical', category: 'Electrical control', description: 'Start / stop pushbuttons with a seal-in contact, emergency stop and run lamp for a pump motor contactor.', sheets: [{ name: 'Control circuit', type: 'electric' }], parts: ['e_dc', 'e_fuse', 'e_estop', 'e_pb_no', 'e_nc', 'e_no', 'e_coil', 'e_lamp', 'e_motor3'] },
   { id: 's_interlock', name: 'Forward / reverse interlock', domain: 'electrical', category: 'Electrical control', description: 'Two contactors each break the other\'s coil circuit so both directions can never energise together.', sheets: [{ name: 'Interlock circuit', type: 'electric' }], parts: ['e_dc', 'e_estop', 'e_pb_no', 'e_nc', 'e_coil', 'e_no'] },
-  { id: 's_sequence', name: 'Sequence A+ B+ A− B−', domain: 'plc', category: 'PLC programs', description: 'Two cylinders run a fixed sequence driven by limit switches; the program steps through four states.', sheets: [{ name: 'Two-cylinder hydraulics', type: 'hydraulic' }, { name: 'I/O wiring', type: 'electric' }], parts: ['v_43_closed', 'h_cyl_double', 'e_limit', 'e_sol', 'e_pb_no'], programs: [{ name: 'Sequence', code: 'PROGRAM Sequence\nVAR step : INT := 0; END_VAR\nCASE step OF\n  0: IF Start THEN Y1 := TRUE; step := 1; END_IF\n  1: IF a1 THEN Y3 := TRUE; step := 2; END_IF\n  2: IF b1 THEN Y1 := FALSE; Y2 := TRUE; step := 3; END_IF\n  3: IF a0 THEN Y3 := FALSE; Y4 := TRUE; step := 4; END_IF\n  4: IF b0 THEN Y2 := FALSE; Y4 := FALSE; step := 0; END_IF\nEND_CASE\nEND_PROGRAM' }] }
+  { id: 's_sequence', name: 'Sequence A+ B+ A− B−', domain: 'plc', category: 'PLC programs', description: 'Two cylinders run a fixed sequence driven by limit switches; the program steps through four states.', sheets: [{ name: 'Two-cylinder hydraulics', type: 'hydraulic' }, { name: 'I/O wiring', type: 'electric' }], parts: ['v_43_closed', 'h_cyl_double', 'e_limit', 'e_sol', 'e_pb_no'], programs: [{ name: 'Sequence', code: 'PROGRAM Sequence\n(* circuit names: _1S1 start button; _1B1 / _1B2 = 1A1 retracted / extended; _2B1 / _2B2 = 2A1 retracted / extended *)\nVAR step : INT := 0; END_VAR\nCASE step OF\n  0: IF _1S1 THEN _1Y1 := TRUE; step := 1; END_IF\n  1: IF _1B2 THEN _2Y1 := TRUE; step := 2; END_IF\n  2: IF _2B2 THEN _1Y1 := FALSE; _1Y2 := TRUE; step := 3; END_IF\n  3: IF _1B1 THEN _2Y1 := FALSE; _2Y2 := TRUE; step := 4; END_IF\n  4: IF _2B1 THEN _1Y2 := FALSE; _2Y2 := FALSE; step := 0; END_IF\nEND_CASE\nEND_PROGRAM' }] }
 ];

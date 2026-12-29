@@ -70,7 +70,8 @@ const EDEFS: Record<string, EDef> = {
     { x: 115, top: false, parts: [['q1', 'std:e_plc_out', 'Q0.1', { sym: 'Y_Retract' }], ['y2', 'std:e_sol', '1Y2']] },
     { x: 170, bot: false, parts: [['s1', 'std:e_pb_no', '1S1', { func: 'Extend' }], ['i0', 'std:e_plc_in', 'I0.0', { sym: 'B_Extend' }]] },
     { x: 215, bot: false, parts: [['s2', 'std:e_pb_no', '1S2', { func: 'Retract' }], ['i1', 'std:e_plc_in', 'I0.1', { sym: 'B_Retract' }]] },
-    { x: 270, parts: [['k1c', 'std:e_pb_no', '1S3', { func: 'Pump start' }], ['k1', 'std:e_coil', '1K1']] }],
+    // 0.8 fix: Pump start latches (1K1 seal-in) and Pump stop drops it; before, the pump ran only while 1S3 was held
+    { x: 270, parts: [['k1st', 'std:e_pb_nc', '1S4', { func: 'Pump stop' }], ['k1c', 'std:e_pb_no', '1S3', { func: 'Pump start' }], ['k1', 'std:e_coil', '1K1']], seal: { over: [1, 1], part: ['k1s', 'std:e_no', '1K1'], dx: 22 } }],
     power: [{ label: 'L1', x: 330, parts: [['q1m', 'std:e_mpcb', '1Q1', { i: 12 }], ['k1m', 'std:e_main_no', '1K1'], ['m1', 'std:e_motor3', '1M1', { p: 5.5 }]] }] },
   s_press: { texts: [[30, 22, 'Press controls — PLC I/O']], rungs: [
     { x: 70, top: false, parts: [['q0', 'std:e_plc_out', 'Q0.0', { sym: 'Y_PressDown' }], ['y1', 'std:e_sol', '1Y1']] },

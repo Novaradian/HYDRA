@@ -4,20 +4,30 @@ import * as S from '../store';
 import { COMMANDS, cmd, keysOf, bindKeys, isEnabled } from '../commands';
 import { Icon, Btn, NumField, TextField, Seg, Thumb, Badge } from './common';
 import { Palette } from './shell';
+import { NeuralView } from '../neural/View';
 import { partSvg, libSvg } from './panels';
 import * as Pj from '../project';
 import { STD, SAMPLES } from '../symbols';
 import { UNITS, convert, unitFor, SYSTEMS, toBase, fromBase } from '../units';
 import { prettyKeys, round, pickFile, fmtDate, clone, download } from '../util';
 import { t, languages, setLanguage } from '../i18n';
+import { nnOf, nnSize } from '../neural/setup';
+import { NET_IDS, PLAIN, NN, netFor, resetToShipped, learnTick } from '../neural/learning';
+import { scoreLine } from '../neural/View';
+// Dec 28: four networks with plain names; each can be used or not, can learn while you work or not, and can go back to its shipped weights
 import { importLibraryFiles, exportLibrary, libById, stdById, resolveStar } from '../actions';
 import { chooseFolder } from '../project';
 import { kvSet } from '../db';
+import { packs, packItems, importLibrary, removeLibrary, exportLibrary as exportPack, type ImportReport } from '../library/packs';
 import * as LXm from '../launcher';
 import * as TH from '../theme';
 import { AiSettingsTab, AiLogView } from '../ai/Panel';
 import { ConnectDlg } from '../ai/Connect';
 import { aiSettings, saveAiSettings } from '../ai/settings';
+import * as LT from '../designer/linetypes';
+import { PdfImportDlg } from './pdfimport';
+import { FLUIDS, GAS_LAWS, DRAWN_LINES } from '../engine/export';
+import { fluidLine } from '../designer/sizing';
 
 export function Modal({ title, onClose, children, footer, wide, icon }: { title: string; onClose: () => void; children: ComponentChildren; footer?: ComponentChildren; wide?: boolean | 'xl'; icon?: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -54,12 +64,15 @@ export function ModalHost() {
     case 'calc': return <CalcDlg />;
     case 'units': return <UnitsDlg />;
     case 'libManager': return <LibManagerDlg />;
+    case 'packs': return <PacksDlg />;
     case 'import': return <ImportDlg />;
+    case 'pdfImport': return <PdfImportDlg file={P.file} />;
     case 'docs': return <DocsDlg />;
     case 'symbolRef': return <SymbolRefDlg />;
     case 'keys': return <KeysDlg />;
     case 'about': return <AboutDlg />;
     case 'aiconnect': return <ConnectDlg />;
+    case 'neural': return <Modal title={t('Neural networks (live)')} icon="brain-circuit" wide="xl" onClose={close} footer={<button class="primary" onClick={close}>{t('Close')}</button>}><NeuralView /></Modal>;
     case 'ailog': return <Modal title={t('AI activity log')} icon="scroll-text" wide onClose={close} footer={<button class="primary" onClick={close}>{t('Close')}</button>}><AiLogView /></Modal>;
     case 'issue': return <IssueDlg />;
     case 'relink': return <RelinkDlg star={P.star} />;
@@ -76,7 +89,8 @@ function ProjFolderDlg() {
   const open = (n: string) => { close(); Pj.openServerFile(area, n); };
   const kb = (n: number) => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
   return <Modal title={t('Open from project folder')} icon="folder-open" wide onClose={close} footer={<>
-    <button class="btn" onClick={() => LXm.reveal(area)}>{t('Show in Explorer')}</button>
+    {LXm.isPhone() ? <button class="btn" disabled={!sel} onClick={() => LXm.readFile(area, sel).then(b => download(sel, b)).catch(e => S.toast(String(e?.message || e), 'err'))}>{t('Share…')}</button>
+      : <button class="btn" onClick={() => LXm.reveal(area)}>{t('Show in Explorer')}</button>}
     <button class="btn" onClick={() => { close(); Pj.openFromDisk(); }}>{t('Other file…')}</button><span style={{ flex: 1 }} />
     <button class="btn" onClick={close}>{t('Cancel')}</button><button class="primary" disabled={!sel} onClick={() => open(sel)}>{t('Open')}</button></>}>
     <Tabs tabs={[['projects', t('Projects')], ['autosave', t('Autosave')], ['backups', t('Backups')], ['samples', t('Samples folder')]]} value={area} onChange={v => setArea(v as LXm.Area)} />
@@ -132,6 +146,24 @@ function ProjectPropsDlg() {
 }
 
 // ---------- Preferences › Simulation: flow arrows and tooltips ----------
+// ---------- Preferences › Line colours: the user's own colour for each line use ----------
+function LineColorsTab({ p, setP }: { p: S.Prefs; setP: (x: S.Prefs) => void }) {
+  const lc = LT.lineColorPrefs(p); const set = (n: Partial<LT.LineColorPrefs>) => setP({ ...p, lineColors: { ...lc, ...n } });
+  const setUse = (i: number, n: Partial<LT.LineUse>) => set({ uses: lc.uses.map((u, j) => j === i ? { ...u, ...n } : u) });
+  return <div>
+    <label class="checkrow"><input type="checkbox" checked={lc.on} onChange={(e: any) => set({ on: e.target.checked, set: true })} />{t('Colour lines by use (pressure, return, work …)')}</label>
+    <label class="checkrow"><input type="checkbox" checked={lc.legend} onChange={(e: any) => set({ legend: e.target.checked })} />{t('Show a colour key on the sheet')}</label>
+    <label class="checkrow"><input type="checkbox" checked={lc.exports} onChange={(e: any) => set({ exports: e.target.checked })} />{t('Use the colours in PDF, SVG and print too')}</label>
+    <p class="muted">{t('HYDRA works out each line from what it joins: the pump side and valve P are pressure, valve T, tank and exhaust are return, lines to cylinders and motors are work. Right-click a line to set it by hand; that sets the whole joined line. While a simulation runs, lines show pressure instead.')}</p>
+    <div class="list bordered">{lc.uses.map((u, i) => <div class="scrow">
+      <span style={{ display: 'flex', gap: '8px', alignItems: 'center', flex: 1 }}><input type="color" aria-label={t('Colour for') + ' ' + u.name} value={LT.isHex(u.color) ? u.color : '#000000'} onInput={(e: any) => setUse(i, { color: e.target.value })} />
+        <input class="in" style={{ flex: 1 }} value={u.name} maxLength={32} onInput={(e: any) => setUse(i, { name: e.target.value })} />
+        <small class="muted">{u.builtin ? t('automatic') : t('by hand only')}</small></span>
+      {!u.builtin && <button class="iconbtn" aria-label={t('Remove')} title={t('Remove — lines set to it go back to automatic')} onClick={() => set({ uses: lc.uses.filter((_, j) => j !== i) })}><Icon name="trash-2" size={13} /></button>}</div>)}</div>
+    <div class="row-end"><Btn icon="plus" label={t('Add a use')} onClick={() => set({ uses: [...lc.uses, { id: LT.newUseId(lc), name: t('New use'), color: '#6D4C41' }] })} />
+      <Btn label={t('Reset colours')} onClick={() => set({ uses: LT.BUILTIN_USES.map(b => ({ ...b })).concat(lc.uses.filter(u => !u.builtin)) })} /></div>
+  </div>;
+}
 function SimPrefsTab({ p, setP }: { p: S.Prefs; setP: (x: S.Prefs) => void }) {
   const m = p.sim || S.defaultSimPrefs; const set = (k: keyof S.SimPrefs, v: any) => setP({ ...p, sim: { ...m, [k]: v } });
   const R = (k: keyof S.SimPrefs, label: string, min: number, max: number, step: number, unit: string) => <label class="fld"><span class="lbl">{label}</span><div class="rangerow"><input type="range" min={min} max={max} step={step} value={m[k] as number} onInput={(e: any) => set(k, +e.target.value)} /><b class="mono">{m[k] as number}{unit}</b></div></label>;
@@ -152,6 +184,23 @@ function SimPrefsTab({ p, setP }: { p: S.Prefs; setP: (x: S.Prefs) => void }) {
   </div>;
 }
 
+// ---------- Preferences › Designer: auto connect, grid ruler and reference lines, cross-reference text ----------
+function DesignerPrefsTab({ p, setP }: { p: S.Prefs; setP: (x: S.Prefs) => void }) {
+  const d = p.designer || {}; const on = (k: keyof S.DesignerPrefs, def: boolean) => d[k] == null ? def : !!d[k];
+  const ck = (k: keyof S.DesignerPrefs, def: boolean, label: string, help: string) => <label class="checkrow span2"><input type="checkbox" checked={on(k, def)} onChange={(e: any) => setP({ ...p, designer: { ...d, [k]: e.target.checked } })} /><span>{t(label)}<small class="muted"> — {t(help)}</small></span></label>;
+  return <div class="fgrid">
+    <h4 class="span2">{t('Auto connect')}</h4>
+    {ck('autoConnect', true, 'Auto connect', 'a part placed or moved so that an open port lines up with a facing open port of the same medium (hydraulic, pneumatic, electric) is joined by a straight line. Connector blockers stop it at a port or on a path without turning it off (View › Show / Hide Connector Blockers).')}
+    <h4 class="span2">{t('Grid ruler & reference lines')}</h4>
+    {ck('ruler', true, 'Grid ruler at the canvas edges', 'drawing zones 1, 2, 3 … and A, B, C …; click the ruler to drop a reference line')}
+    {ck('refLines', true, 'Show reference lines', 'the lines of the machine, on every sheet of it')}
+    {ck('refHideSim', false, 'Hide reference lines during simulation', '')}
+    {ck('refHidePrint', false, 'Hide reference lines when printing and exporting', 'PDF, SVG, PNG, DXF and print')}
+    <h4 class="span2">{t('Cross-references')}</h4>
+    {ck('xrefText', true, 'Cross-reference text next to linked parts', 'the partner’s sheet and zone (EPLAN style, e.g. /2.3B); click it to go there')}
+  </div>;
+}
+
 // ---------- Preferences ----------
 function PrefsDlg({ tab: t0 }: { tab: string }) {
   const [tab, setTab] = useState(t0); const [p, setP] = useState(clone(S.prefs.value)); const [ai, setAi] = useState({ ...aiSettings.value }); const [cap, setCap] = useState<string | null>(null); const [q, setQ] = useState('');
@@ -160,9 +209,11 @@ function PrefsDlg({ tab: t0 }: { tab: string }) {
   useEffect(() => { if (!cap) return; const h_ = (e: KeyboardEvent) => { e.preventDefault(); e.stopPropagation(); if (e.key === 'Escape') { setCap(null); return; } if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return; const k = [e.ctrlKey && 'ctrl', e.altKey && 'alt', e.shiftKey && 'shift', e.key.length === 1 ? e.key.toLowerCase() : e.key.toLowerCase().replace('delete', 'del')].filter(Boolean).join('+'); setP(pp => ({ ...pp, shortcuts: { ...pp.shortcuts, [cap]: k } })); setCap(null); }; window.addEventListener('keydown', h_, true); return () => window.removeEventListener('keydown', h_, true); }, [cap]);
   const ct = p.customTab;
   return <Modal title={t('Preferences')} icon="sliders-horizontal" wide onClose={close} footer={<><button class="btn" onClick={close}>{t('Cancel')}</button><button class="primary" onClick={save}>{t('Save preferences')}</button></>}>
-    <Tabs value={tab} onChange={setTab} tabs={[['general', t('General')], ['sim', t('Simulation')], ['shortcuts', t('Keyboard shortcuts')], ['custom', t('Custom Tab')], ['language', t('Language')], ['ai', t('AI & Connections')]]} />
+    <Tabs value={tab} onChange={setTab} tabs={[['general', t('General')], ['designer', t('Designer')], ['sim', t('Simulation')], ['lines', t('Line colours')], ['shortcuts', t('Keyboard shortcuts')], ['custom', t('Custom Tab')], ['language', t('Language')], ['ai', t('AI & Connections')]]} />
     {tab === 'ai' && <AiSettingsTab draft={ai} set={setAi} />}
     {tab === 'sim' && <SimPrefsTab p={p} setP={setP} />}
+    {tab === 'lines' && <LineColorsTab p={p} setP={setP} />}
+    {tab === 'designer' && <DesignerPrefsTab p={p} setP={setP} />}
     {tab === 'general' && <div class="fgrid">
       <label class="fld"><span class="lbl">{t('Unit system')}</span><select class="in" value={p.unitSystem} onChange={(e: any) => setP({ ...p, unitSystem: e.target.value })}><option value="SI">SI (MPa, L/min, kN, mm)</option><option value="SI-bar">SI-bar (bar, L/min, kN, mm)</option><option value="Imperial">Imperial (psi, gpm, lbf, in)</option></select></label>
       <label class="fld"><span class="lbl">{t('Auto-save recovery copy every')}</span><select class="in" value={p.autosaveSec} onChange={(e: any) => setP({ ...p, autosaveSec: +e.target.value })}>{[30, 60, 120, 300, 600].map(s => <option value={s}>{s < 60 ? s + ' s' : s / 60 + ' min'}</option>)}</select></label>
@@ -229,13 +280,33 @@ function SettingsDlg({ tab: t0 }: { tab: string }) {
       <label class="checkrow"><input type="checkbox" checked={s.reduceTransparency} onChange={(e: any) => setS({ ...s, reduceTransparency: e.target.checked })} />{t('Reduce transparency')}</label>
       <label class="checkrow"><input type="checkbox" checked={s.reduceMotion} onChange={(e: any) => setS({ ...s, reduceMotion: e.target.checked })} />{t('Reduce motion')}</label></div>}
     {tab === 'solver' && <div><p class="muted">{t('Used by the simulation engine (Simulate · F5). Oil bulk modulus 1.4 GPa; air at 20 °C, ISO 6358 flow.')}</p><div class="fgrid">
+      <div class="fld span2"><span class="lbl">{t('Engine')}</span><span class="muted">{t('hydra-core: the physics and simulation engine for every hydraulic, pneumatic and electric run')}</span></div>
+      <label class="checkrow span2"><input type="checkbox" checked={!!s.elecSolver} onChange={(e: any) => setS({ ...s, elecSolver: e.target.checked, elecSet: true })} />{t('Electric simulation (runs the electric sheets with the fluid sheet: coils, contacts, fuses, drives; uses hydra-core)')}</label>
+      <label class="checkrow span2"><input type="checkbox" checked={!!(sv as any).engineThread} onChange={(e: any) => setS({ ...s, solver: { ...sv, engineThread: e.target.checked } as any })} />{t('Run hydra-core in a background thread (keeps the screen smooth on very large circuits; runs with a PLC or electric sheets always use the page)')}</label>
       <label class="fld"><span class="lbl">{t('Time step')} (ms)</span><input class="in" type="number" min={0.01} step={0.1} value={sv.dt} onInput={(e: any) => setS({ ...s, solver: { ...sv, dt: Math.max(0.01, +e.target.value) } })} /></label>
       <label class="fld"><span class="lbl">{t('Tolerance')}</span><select class="in" value={sv.tol} onChange={(e: any) => setS({ ...s, solver: { ...sv, tol: +e.target.value } })}>{[1e-4, 1e-5, 1e-6, 1e-7, 1e-8].map(x => <option value={x}>{x.toExponential(0)}</option>)}</select></label>
       <label class="fld"><span class="lbl">{t('Oil')}</span><select class="in" value={sv.oil} onChange={(e: any) => { const vg = +e.target.value.replace(/\D/g, ''); setS({ ...s, solver: { ...sv, oil: e.target.value, viscosity: vg } }); }}>{['ISO VG 22', 'ISO VG 32', 'ISO VG 46', 'ISO VG 68', 'ISO VG 100'].map(x => <option>{x}</option>)}</select></label>
       <NumField label={t('Oil temperature')} qty="temperature" value={convert('temperature', '°C', unitFor(sys, 'temperature'), sv.temp)} unit={unitFor(sys, 'temperature')} min={convert('temperature', '°C', unitFor(sys, 'temperature'), -20)} max={convert('temperature', '°C', unitFor(sys, 'temperature'), 120)} onCommit={v => setS({ ...s, solver: { ...sv, temp: convert('temperature', unitFor(sys, 'temperature'), '°C', v) } })} />
       <NumField label={t('Density')} qty="density" value={sv.density} unit="kg/m³" min={600} max={1200} onCommit={v => setS({ ...s, solver: { ...sv, density: v } })} />
       <NumField label={t('Kinematic viscosity at 40 °C')} qty="viscosity" value={sv.viscosity} unit="cSt" min={1} max={1000} onCommit={v => setS({ ...s, solver: { ...sv, viscosity: v } })} />
+      {/* 0.8 technical preferences (Automation Studio style fluid data): hydra-core uses them; the first choice of each keeps the 0.8 model */}
+      <label class="fld span2"><span class="lbl">{t('Fluid properties')}</span><select class="in" value={(sv as any).fluid || FLUIDS[0]} onChange={(e: any) => setS({ ...s, solver: { ...sv, fluid: e.target.value } as any })}>{FLUIDS.map(x => <option value={x}>{t(x)}</option>)}</select>
+        <small class="muted">{(sv as any).fluid && (sv as any).fluid !== FLUIDS[0] ? t('Preset: viscosity follows the temperature (Walther), density follows temperature and pressure, bulk modulus follows pressure, cavitation at the fluid’s vapour / air-release pressure. Oil grade, density and viscosity above are not used.') : t('Classic: the bulk modulus and density stay constant; viscosity follows the 0.8 law.')} {fluidLine(sv)}</small></label>
+      <NumField label={t('Entrained air (at atmospheric pressure)')} qty="none" value={+(sv as any).air || 0} unit="%" units={['%']} min={0} max={20} onCommit={v => setS({ ...s, solver: { ...sv, air: Math.max(0, v) } as any })} />
+      <label class="fld"><span class="lbl">{t('Drawn lines (wall elasticity)')}</span><select class="in" value={(sv as any).lmat || DRAWN_LINES[0]} onChange={(e: any) => setS({ ...s, solver: { ...sv, lmat: e.target.value } as any })}>{DRAWN_LINES.map(x => <option value={x}>{t(x)}</option>)}</select></label>
+      <label class="fld"><span class="lbl">{t('Pneumatic gas law (chambers)')}</span><select class="in" value={(sv as any).gas || GAS_LAWS[0]} onChange={(e: any) => setS({ ...s, solver: { ...sv, gas: e.target.value } as any })}>{GAS_LAWS.map(x => <option value={x}>{t(x)}</option>)}</select></label>
+      {(sv as any).gas === 'Polytropic' && <NumField label={t('Polytropic exponent n')} qty="none" value={+(sv as any).gasn || 1.2} unit="" units={['']} min={1} max={1.67} onCommit={v => setS({ ...s, solver: { ...sv, gasn: v } as any })} />}
+      {(sv as any).gas && (sv as any).gas !== GAS_LAWS[0] && <NumField label={t('Air temperature')} qty="temperature" value={convert('temperature', '°C', unitFor(sys, 'temperature'), Number.isFinite(+(sv as any).tair) ? +(sv as any).tair : 20)} unit={unitFor(sys, 'temperature')} onCommit={v => setS({ ...s, solver: { ...sv, tair: convert('temperature', unitFor(sys, 'temperature'), '°C', v) } as any })} />}
       <label class="checkrow span2"><input type="checkbox" checked={(sv as any).pilotAuto !== false} onChange={(e: any) => setS({ ...s, solver: { ...sv, pilotAuto: e.target.checked } as any })} />{t('Pilot pressure switches pilot-operated valves (a spring returns them when the pilot drops)')}</label>
+      <div class="span2 nnbox"><span class="lbl">{t('Neural networks (advice only: they never change a pressure, flow, position or PLC value)')}</span>{learnTick.value ? null : null}
+        <div class="nnlearn"><b>{t('Neural network learning')}</b><Seg label={t('Neural network learning')} value={nnOf(sv).learning ? 'on' : 'off'} options={[['on', t('On')], ['off', t('Off')]]} onChange={v => setS({ ...s, solver: { ...sv, nn: { ...nnOf(sv), learning: v === 'on' } } as any })} />
+          <span class="muted small">{nnOf(sv).learning ? t('On: each network below learns while you work, if its own tick below is on.') : t('Off: the networks keep working with what they know, but none of them collects examples or changes.')}</span></div>
+        {NET_IDS.map(id => { const P = PLAIN[id]; const n: any = nnOf(sv); const st = NN[id]; const m = netFor(id); const put = (k: string, v: boolean, learn: boolean) => setS({ ...s, solver: { ...sv, nn: { ...n, ...(learn ? { learn: { ...n.learn, [k]: v } } : { [k]: v }) } } as any });
+          return <div class="nnrow"><label class="checkrow" title={t(P.does)}><input type="checkbox" checked={n[P.set]} onChange={(e: any) => put(P.set, e.target.checked, false)} /><b>{t(P.name)}</b>: {t(P.does)}</label>
+            <div class="row gap small"><label class="checkrow"><input type="checkbox" checked={n.learn[P.set]} disabled={!n[P.set] || !n.learning} onChange={(e: any) => put(P.set, e.target.checked, true)} />{t('Learn while I work')}</label>
+              <span class="muted">{m ? scoreLine(id) : ''}{st.learnedFrom ? ` · ${t('learned from')} ${st.learnedFrom.toLocaleString()} ${t('examples')}` : ''}</span>
+              {m?.learned || st.learnedFrom ? <button type="button" class="link" onClick={() => resetToShipped(id)}>{t('Reset to shipped')}</button> : null}</div></div>; })}
+        <small class="muted">{t('Four networks')}, {nnSize().neurons} {t('neurons')}. {t('Simulate › Neural Networks (Live View) shows what each one decides and learns.')}</small></div>
       <label class="fld"><span class="lbl">{t('Simulation step')} (ms)</span><select class="in" value={String((sv as any).simDt || 0)} onChange={(e: any) => setS({ ...s, solver: { ...sv, simDt: +e.target.value } as any })}><option value="0">{t('Automatic (0.5 / 1 ms)')}</option>{[0.2, 0.5, 1, 2].map(x => <option value={String(x)}>{x} ms</option>)}</select></label>
       <p class="muted small span2">{t('Electric circuits are drawn and documented, not simulated: when the machine runs, the hydraulics and the PLC are simulated and the electric sheets carry the links between them.')}</p></div></div>}
     {tab === 'performance' && <div class="fgrid">
@@ -309,6 +380,24 @@ function LibManagerDlg() {
     {!lib.length && <p class="muted pad">{t('No custom parts yet.')}</p>}
   </Modal>;
 }
+// Part libraries (hydra.library/1 zips): parts that work like the standard parts — symbol, ports, data, fields, simulation
+function PacksDlg() {
+  const list = packs.value; const [busy, setBusy] = useState(false); const [rep, setRep] = useState<(ImportReport & { file: string })[]>([]);
+  const imp = async () => { const files = await pickFile('.zip', true); if (!files.length) return; setBusy(true); const out: any[] = [];
+    for (const f of files) { try { out.push({ file: f.name, ...(await importLibrary(f)) }); } catch (e: any) { out.push({ file: f.name, ok: false, added: 0, skipped: [], warnings: [], errors: [String(e?.message || e)] }); } }
+    setRep(out); setBusy(false); out.filter(r => r.ok).forEach(r => S.notify(`${r.pack.name} ${r.replaced ? 'updated' : 'added'}: ${r.added} parts`, 'ok', true)); };
+  const rem = async (id: string, name: string) => { if (await S.confirmDlg(t('Remove library'), `${t('Remove')} “${name}”? ${t('Circuits that use its parts show them as missing until it is imported again.')}`, [{ label: t('Cancel'), value: 'cancel' }, { label: t('Remove'), value: 'ok', danger: true }]) !== 'ok') return; await removeLibrary(id); };
+  const exp = async (id: string) => { const b = await exportPack(id); if (b) download(id + '.zip', b, 'application/zip'); };
+  return <Modal title={t('Part Libraries')} icon="package" wide="xl" onClose={close} footer={<><Btn icon="upload" label={busy ? t('Importing…') : t('Import library (.zip)…')} disabled={busy} onClick={imp} /><div class="grow" /><button class="primary" onClick={close}>{t('Close')}</button></>}>
+    <p class="muted">{t('A library zip brings ready-to-use parts — symbols, ports, data, parameter fields and simulation — that appear in Components like the standard parts. Libraries never run code: their simulation uses HYDRA\'s own models.')}</p>
+    <table class="ltab"><thead><tr><th>{t('Library')}</th><th>{t('Version')}</th><th>{t('Domains')}</th><th>{t('Parts')}</th><th>{t('Source')}</th><th></th></tr></thead>
+      <tbody>{list.map(p => <tr><td><b>{p.manifest.name}</b>{p.builtin && <> <Badge kind="info">{t('built in')}</Badge></>}{p.manifest.description && <><br /><small class="muted">{p.manifest.description}</small></>}{p.manifest.notes && <><br /><small class="muted">{p.manifest.notes}</small></>}</td><td>{p.manifest.version}</td><td>{(p.manifest.domains || []).join(', ')}</td><td>{p.items.length}</td><td><small>{p.manifest.source || p.manifest.author || ''}{p.imported && <><br />{t('imported')} {fmtDate(p.imported)}</>}</small></td>
+        <td><Btn kind="tb" icon="download" title={t('Export as zip')} onClick={() => exp(p.manifest.id)} />{!p.builtin && <Btn kind="tb" icon="trash-2" title={t('Remove')} onClick={() => rem(p.manifest.id, p.manifest.name)} />}</td></tr>)}</tbody></table>
+    {rep.map(r => <div class="pad"><b>{r.file}</b>: {r.ok ? `${r.replaced ? t('updated') : t('added')} — ${r.added} ${t('parts')}` : t('not imported')}
+      {r.errors.map(x => <div class="err">✕ {x}</div>)}{r.skipped.slice(0, 50).map(x => <div class="muted">– {x.id}: {x.why}</div>)}{r.skipped.length > 50 && <div class="muted">… {r.skipped.length - 50} {t('more skipped')}</div>}
+      {r.warnings.slice(0, 30).map(x => <div class="muted">! {x}</div>)}{r.warnings.length > 30 && <div class="muted">… {r.warnings.length - 30} {t('more warnings')}</div>}</div>)}
+  </Modal>;
+}
 function ImportDlg() {
   const go = async (accept: string, kind: string) => { const files = await pickFile(accept, kind === 'lib'); if (!files.length) return; close(); if (kind === 'lib') importLibraryFiles(files); else Pj.openBlob(files[0], files[0].name); };
   return <Modal title={t('Import')} icon="import" onClose={close} footer={<button class="btn" onClick={close}>{t('Cancel')}</button>}>
@@ -316,6 +405,9 @@ function ImportDlg() {
       <button class="launch" onClick={() => go('.hydra', 'proj')}><Icon name="folder-open" size={18} /><span><b>{t('HYDRA project (.hydra)')}</b><small>{t('Opens the project; older formats are upgraded with a backup.')}</small></span></button>
       <button class="launch" onClick={() => go('.json', 'proj')}><Icon name="file-json" size={18} /><span><b>{t('HYDRA project JSON')}</b><small>{t('A single-file JSON export of a project.')}</small></span></button>
       <button class="launch" onClick={() => go('.hydralib,.hydsym,.json', 'lib')}><Icon name="package" size={18} /><span><b>{t('HYDRA symbols & valves (.hydralib, .hydsym)')}</b><small>{t('Added to the Custom Library; newer versions replace older ones.')}</small></span></button>
+      <button class="launch" onClick={() => S.openModal('packs')}><Icon name="package" size={18} /><span><b>{t('Part library (.zip)')}</b><small>{t('Ready-to-use parts (hydraulic, pneumatic, electrical) shown in Components like the standard parts.')}</small></span></button>
+      <button class="launch" onClick={async () => { const f = await pickFile('.pdf,application/pdf'); if (f.length) S.openModal('pdfImport', { file: f[0] }); }}><Icon name="file-input" size={18} /><span><b>{t('Circuit PDF (.pdf)')}</b><small>{t('Turns a drawn (vector) circuit PDF from any supplier into a new sheet: symbols become HYDRA parts, lines become connections. You check the result before it is placed.')}</small></span></button>
+      <button class="launch" onClick={async () => { const f = await pickFile('image/png,image/jpeg,image/bmp,image/gif,image/webp,.png,.jpg,.jpeg,.bmp,.gif,.webp'); if (f.length) S.openModal('pdfImport', { file: f[0] }); }}><Icon name="file-image" size={18} /><span><b>{t('Circuit from screenshot or picture (.png, .jpg)')}</b><small>{t('Turns a screenshot or picture of a hydraulic or pneumatic circuit into a new sheet. You can also copy a screenshot and press Ctrl+V on HYDRA. Texts in a picture cannot be read, so tags are not taken over.')}</small></span></button>
       <button class="launch" disabled title={t('Not in this version')}><Icon name="file-down" size={18} /><span><b>{t('DXF / SVG drawings')}</b><small>{t('Circuit sheets export DXF and SVG (File › Export). To turn a drawing into a symbol, import the DXF in the Symbol Sketcher.')}</small></span></button>
     </div></Modal>;
 }
@@ -323,13 +415,14 @@ function DocsDlg() {
   return <Modal title={t('Documentation')} icon="book-open" wide onClose={close} footer={<><Btn icon="map" label={t('Take the tour')} onClick={() => { close(); S.tour.value = 0; }} /><div class="grow" /><button class="primary" onClick={close}>{t('Close')}</button></>}>
     <div class="doc">
       <h4>{t('The Home tab')}</h4><p>{t('Home is where projects start and where every module is launched. It has five zones: the top strip (menus, quick access, search, workspace), the left sidebar (history, libraries, project tree, samples, launchers), the centre starred grid, the right inspector and the status bar.')}</p>
-      <h4>{t('Projects')}</h4><p>{t('A project is one .hydra file — a zip holding the manifest, sheets, programs, project-local parts, the ID registry and project stars. Every Save keeps a checkpoint (History › Checkpoints). While you work, a recovery copy is written every minute; after a crash HYDRA offers to restore it.')}</p>
+      <h4>{t('Projects')}</h4><p>{t('A project is one .hydra file — a zip holding the manifest, sheets, programs, project-local parts, the ID registry and project stars. Every Save keeps a checkpoint (History › Checkpoints). While you work, a recovery copy is written every minute; after a crash, open it from File › Recover Unsaved Work.')}</p>
       <h4>{t('Libraries')}</h4><p>{t('Components holds read-only ISO 1219-1 and IEC 60617 parts. Duplicate one to the Custom Library to edit it. Custom parts are built in the Valve Creator and Symbol Sketcher, which open in pop-out windows and save straight back here.')}</p>
       <h4>{t('Stars')}</h4><p>{t('Star any tool, part, sheet, program or sample (star icon or Ctrl+D) to pin it to the centre grid. Tools and commands are starred for every project; sheets and parts are starred in the open project.')}</p>
       <h4>{t('Units')}</h4><p>{t('Choose SI, SI-bar or Imperial in Preference. Every number field has a unit list for one-off changes. Pressures and flows of placed parts are set per circuit instance, not in the library.')}</p>
       <h4>{t('Hydraulic / Pneumatic Designer')}</h4><p>{t('Double-click a hydraulic or pneumatic sheet in Machine Circuits (or use Launch) to open it as a tab. Click a part in the Parts panel and click on the sheet, or drag it in; R rotates and M mirrors while placing. Click a port to start a working line — every click adds a bend, a click on a port, junction or line finishes it, Esc cancels. P draws pilot lines and D drain lines (dashed, ISO 1219-1). J adds a junction on a line and branches from it. Drag a straight segment to move it; parts drag their lines with them.')}</p>
       <p>{t('Tags follow ISO 1219-2 (circuit number, code letter, number: 1P1 pump, 1A1 actuator, 1V1 valve, 1M1 prime mover, 1S1 sensor, 1Z1 other). Pressures, flows, bores and loads are set per placed part in Properties and stored in SI units for the simulation. F7 runs the rule check; the bottom panel also shows the parts list, the connection nets and the tags. File › Export writes vector PDF, SVG, PNG, DXF (R12, mm), the parts list (Excel, CSV) and a simulation netlist (JSON); Ctrl+P prints at the sheet size.')}</p>
       <h4>{t('Several projects at once')}</h4><p>{t('Every project you open or create gets its own chip on the Home tab and its own designer tabs (shown as Project › Sheet). Each keeps its own undo history and save state. Opening a project that is already open switches to it. Samples open as unsaved projects — Save keeps a copy; Read-only lets you view and simulate without changing anything. Copy and paste works between projects: tags are renumbered and custom parts are copied along.')}</p>
+      <h4>{t('Circuit PDF import')}</h4><p>{t('File › Import › Circuit PDF turns a drawn (vector) circuit PDF from any supplier into a new sheet. ISO 1219-1 symbols are matched to HYDRA parts whatever the layout, size or line style; lines become connections, and tags such as 1V2 are read where the text is real text. The review shows every part on the page: rows marked ? are less certain — pick one of the suggested parts, search for another, or skip it. Place on new sheet adds the sheet in one undo step. Scanned PDFs (pictures of a drawing) cannot be read as PDFs; save the page as a picture and use Import › Circuit from screenshot or picture, or copy a screenshot and press Ctrl+V on HYDRA (texts in pictures are not read, so tags are not taken over). The Neural part filter at the bottom of the dialog drops shapes that are title blocks, tables, notes, logos and dimensions; turn it off to see every match. Shapes HYDRA does not know are shown dashed orange and left out; draw them by hand. Values such as 160 bar are kept as the part description, not set in its fields. The PDF is read on this PC and never sent anywhere.')}</p>
       <h4>{t('Sheet or infinite canvas')}</h4><p>{t('Sheet › Canvas switches a sheet between paper (ISO 5457 frame, title block) and an infinite canvas without edges. PDF and print of an infinite canvas fit the drawing onto the paper you choose; SVG, PNG and DXF export the drawing 1:1. Switching back to paper picks the smallest sheet and scale that hold the drawing. Double-click empty space to fit the page or the drawing.')}</p>
       <h4>{t('Assemblies and the machine')}</h4><p>{t('Add interface ports (Port X, tags such as P1, T1) to a sheet to make it an assembly. In the Assemblies panel, place it on another sheet as an instance (U1, U2 …), shown as a block or as its circuit. Instances can be moved, rotated, nested, isolated (right-click) and edited in place (double-click) — an edit changes every use; Make independent copy splits one off. Only ports with the same tag can be linked. Circuit › Build Machine places every unused assembly on one infinite machine sheet and links matching tags. Values can be overridden per instance.')}</p>
       <h4>{t('Simulation')}</h4><p>{t('Simulate (F5) runs the sheet with all its assemblies as one machine. Lines are coloured by pressure; cylinders move; the Simulation tab lists live values and plots stroke and pressure. Click any box of a directional valve to switch it there — it stays until you click another box, whatever its operators. Pilot pressure and cams (roller valves, Actuated by 1A1+) switch valves automatically. Valve data (rated flow, pressure drop, response time, overlap, leakage) is set per placed part under Simulation data. F6 pauses, Shift+F5 stops; editing is locked while it runs.')}</p>
@@ -351,7 +444,7 @@ function DocsDlg() {
     </div></Modal>;
 }
 function SymbolRefDlg() {
-  const [d, setD] = useState('all'); const items: any[] = [...STD, ...S.stdValveItems.value].filter(x => d === 'all' || x.domain === d);
+  const [d, setD] = useState('all'); const items: any[] = [...STD, ...S.stdValveItems.value, ...packItems.value].filter(x => d === 'all' || x.domain === d);
   return <Modal title={t('Symbol Reference')} icon="shapes" wide="xl" onClose={close} footer={<button class="primary" onClick={close}>{t('Close')}</button>}>
     <Seg value={d} options={[['all', t('All')], ['hydraulic', t('Hydraulic')], ['pneumatic', t('Pneumatic')], ['electrical', t('Electrical')]]} onChange={setD} />
     <div class="refgrid">{items.map(it => <div class="refcell"><Thumb svg={partSvg(it)} alt={it.name} /><b>{it.name}</b><small>{it.standard} · {t(it.category)}</small></div>)}</div></Modal>;

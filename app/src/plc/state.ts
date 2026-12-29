@@ -9,6 +9,7 @@ import { compile, type Program, type Compiled } from './compile';
 import { signals } from './signals';
 import { Plc, standalone } from './runtime';
 import { machineSheet, simAdapter, inputDefaults, type SimLink } from './link';
+import { cpuScan } from './cards';
 
 export const RT = signal<{ rt: Plc; progId: string; docKey: string; link: { sheet: string; startedSim: boolean } | null } | null>(null);
 export const tick = signal(0);          // UI refresh while running (about 10 per second)
@@ -48,12 +49,14 @@ export function run(progId: string, mode: 'auto' | 'standalone' = 'auto', sheetO
   const sheet = mode === 'standalone' ? null : sheetOverride || machineSheet(p, pr); let link: { sheet: string; startedSim: boolean } | null = null;
   if (sheet) {
     const v = Sim.simView.value; let started = false;
-    if (!v || v.sheet !== sheet || !Sim.SIM) { if (v) Sim.simStop(); started = Sim.simStart(sheet); }
+    // the PLC scans in lock-step with the solver, so a run whose engine is in a background thread starts again in the page
+    if (!v || v.sheet !== sheet || !Sim.SIM || (Sim.SIM as any).remote || (Sim.SIM as any).remotePending) { if (v) Sim.simStop(); started = Sim.simStart(sheet, { local: true }); }
     if (Sim.SIM && Sim.simView.value?.sheet === sheet) { link = { sheet, startedSim: started }; if (!Sim.simView.value.running) Sim.simPause(false); Sim.simSpeed(speed.value); }
     else S.toast('The hydraulic simulation could not start — the program runs on its own', 'warn');
   }
   const adapter = link ? simAdapter(p, pr, c, Sim.SIM!, T) : standalone;
   const rt = new Plc(pr, c, T, adapter); rt.bps = bps(progId); rt.speed = speed.value;
+  const cs = cpuScan(p, pr.name); if (cs) rt.dt = cs; // 0.8: a PLC CPU part on an electric sheet sets the scan time
   rt.sim = { ...inputDefaults(p, T), ...simOf(progId) };
   rt.start(); RT.value = { rt, progId, docKey: S.activeDoc.value, link };
   if (link) attach(rt, adapter as SimLink); else loop();
@@ -68,11 +71,15 @@ function attach(rt: Plc, ad: SimLink) {
     let k = 0;
     while (ad.tBase + rt.t <= s.t + 1e-9 && k < 20) {
       const res = rt.scan(); k++;
-      if (res === 'break') { s.halt = true; setTimeout(() => { Sim.simPause(true); S.toast('Breakpoint — machine paused before the marked block', 'info'); tick.value++; }); return; }
+      if (res === 'break') { s.halt = true; const at = rt.bpAt; setTimeout(() => { Sim.simPause(true); S.toast(at?.startsWith('st:') ? `Breakpoint — machine paused at line ${at.slice(3)}` : 'Breakpoint — machine paused before the marked block', 'info'); tick.value++; }); return; }
       if ((rt.state as string) === 'stopped') { setTimeout(() => stop()); return; }
     }
     const now = performance.now(); if (now - lastUi > 90) { lastUi = now; tick.value++; }
   };
+  // hydra-core stops exactly at the next scan time (the classic solver ignores this)
+  (hookFn as any).nextAt = () => ad.tBase + rt.t;
+  // 0.8 speed: it reads the machine only at its scan times, so hydra-core sends no state for the steps in between
+  (hookFn as any).onlyAt = true;
   sim.hooks.push(hookFn); sim.halt = false;
 }
 function detachHook() { const s: any = Sim.SIM; if (s && hookFn) s.hooks = s.hooks.filter((h: any) => h !== hookFn); hookFn = null; }
@@ -109,7 +116,7 @@ function loop() {
     raf = 0; const cur = RT.value; if (!cur || cur.link) return; const r = cur.rt;
     if (r.state === 'stopped' || r.state === 'paused') { tick.value++; return; }
     const dtReal = Math.min(0.25, (now - last) / 1000); last = now; acc += dtReal * r.speed;
-    let n = 0; while (acc >= r.dt - 1e-12 && n < 5000) { const res = r.scan(); acc -= r.dt; n++; if (res === 'break') { S.toast('Breakpoint — the program is paused before the marked block', 'info'); tick.value++; return; } if ((r.state as string) === 'stopped') break; }
+    let n = 0; while (acc >= r.dt - 1e-12 && n < 5000) { const res = r.scan(); acc -= r.dt; n++; if (res === 'break') { S.toast(r.bpAt?.startsWith('st:') ? `Breakpoint — the program is paused at line ${r.bpAt.slice(3)}` : 'Breakpoint — the program is paused before the marked block', 'info'); tick.value++; return; } if ((r.state as string) === 'stopped') break; }
     if (now - lastUi > 90) { lastUi = now; tick.value++; }
     raf = requestAnimationFrame(f);
   };

@@ -1,8 +1,9 @@
 // The AIs that chat in HYDRA's panel (HYDRA.exe only):
 // · claude-cli / codex-cli — the user's own Claude Code or Codex, run in the background by HYDRA.exe. Sign-in happens in
 //   the CLI; HYDRA never sees passwords or tokens. The CLI reaches HYDRA only through HYDRA's MCP tools.
-// · api-key — the user's own Anthropic or OpenAI key, kept in the Windows Credential Manager; HYDRA.exe adds it to the
-//   request, the page never sees it. The tool loop runs here, on the same command API.
+// · api-key — the user's own Anthropic or OpenAI key, or any model on a server that speaks the OpenAI chat format
+//   (Ollama, LM Studio, OpenRouter …) at the user's own address, key optional. Keys stay in the Windows Credential
+//   Manager; HYDRA.exe adds them to the request, the page never sees them. The tool loop runs here, on the same command API.
 // Every edit becomes a plan that waits for Apply. No AI gets file, shell or web tools.
 import { signal } from '@preact/signals';
 import { uid } from '../util';
@@ -10,11 +11,11 @@ import { aiSettings } from './settings';
 import { registerProvider, push, thread, type Provider, type Input, type Out, type Mode } from './session';
 import { MCP_TOOLS } from './schemas';
 
-const T = () => (window as any).__TAURI__;
+const T = (): any => (window as any).__TAURI__ || { core: (window as any).HYDRA_NATIVE }; // HYDRA.exe or the phone app (no events there: CLI is desktop only)
 export const cliInfo = signal<{ claude: string | null; codex: string | null; codexSignedIn?: boolean | null } | null>(null);
 export const keysSaved = signal<Record<string, boolean>>({});
 export const refreshCli = () => T().core.invoke('ai_cli_detect').then((r: any) => { cliInfo.value = r; }).catch(() => { cliInfo.value = { claude: null, codex: null }; });
-export const refreshKeys = () => Promise.all(['anthropic', 'openai'].map(p => T().core.invoke('ai_key_has', { provider: p }).then((x: boolean) => [p, !!x]).catch(() => [p, false]))).then(r => { keysSaved.value = Object.fromEntries(r); });
+export const refreshKeys = () => Promise.all(['anthropic', 'openai', 'compatible'].map(p => T().core.invoke('ai_key_has', { provider: p }).then((x: boolean) => [p, !!x]).catch(() => [p, false]))).then(r => { keysSaved.value = Object.fromEntries(r); });
 
 export const SYSTEM = `You are the assistant inside HYDRA, an offline CAD and simulator for hydraulic and pneumatic circuits (ISO 1219 symbols, ISO 1219-2 tags such as 1P1 pump, 1V1 valve, 1A1 actuator, 1Z1 tank).
 Work only through the hydra tools; you have no file, shell or web access. Keep replies short.
@@ -73,15 +74,21 @@ function cliProvider(id: 'claude-cli' | 'codex-cli', label: string, detail: stri
 
 // ---------- own API key (Anthropic Messages API / OpenAI Chat Completions), tool loop here ----------
 const history: any[] = [];
-const DEFAULT_MODEL: Record<string, string> = { anthropic: 'claude-opus-5-5', openai: 'gpt-5' };
+const DEFAULT_MODEL: Record<string, string> = { anthropic: 'claude-opus-5-5', openai: 'gpt-5', compatible: '' };
+/** the model may not take tools (many small local models): then it can answer, but not edit the drawing */
+let noToolsFor = ''; // server|model that refused tools
+const args = (a: any) => { if (a && typeof a === 'object') return a; try { return JSON.parse(a || '{}'); } catch { return {}; } };
+/** ready to use: Anthropic / OpenAI need a saved key; any other server needs its address and a model name (key optional) */
+export function apiReady(s = aiSettings.value, keys = keysSaved.value) { return s.apiVendor === 'compatible' ? !!(s.apiBaseUrl.trim() && s.apiModel.trim()) : !!keys[s.apiVendor]; }
 type Exec = (name: string, input: any) => { ok: boolean; data?: any; error?: string; details?: string[] };
 let exec: Exec | null = null; export const setExec = (f: Exec) => { exec = f; };
 const toolResult = (r: ReturnType<Exec>) => JSON.stringify(r.ok ? r.data : { error: r.error, details: r.details });
-const apiProvider: Provider = { id: 'api-key', label: 'API key', detail: 'Your own Anthropic or OpenAI key', source: 'ui' as any,
-  status: () => keysSaved.value[aiSettings.value.apiVendor] ? 'ready' : 'missing',
+const apiProvider: Provider = { id: 'api-key', label: 'API key', detail: 'Your own key: Anthropic, OpenAI, or any model on an OpenAI-compatible server', source: 'ui' as any,
+  status: () => apiReady() ? 'ready' : 'missing',
   async send(inp, out) {
     resetIfCleared();
-    const vendor = aiSettings.peek().apiVendor; const model = aiSettings.peek().apiModel.trim() || DEFAULT_MODEL[vendor];
+    const vendor = aiSettings.peek().apiVendor; const model = aiSettings.peek().apiModel.trim() || DEFAULT_MODEL[vendor]; const baseUrl = aiSettings.peek().apiBaseUrl.trim(); const mk = baseUrl + '|' + model; const noTools = noToolsFor === mk;
+    if (vendor === 'compatible' && (!baseUrl || !model)) throw new Error('Enter the server address and the model name in Connect an AI');
     history.push(vendor === 'anthropic' ? { role: 'user', content: turnText(inp) } : { role: 'user', content: turnText(inp) });
     for (let turn = 0; turn < 16; turn++) {
       if (vendor === 'anthropic') {
@@ -95,12 +102,19 @@ const apiProvider: Provider = { id: 'api-key', label: 'API key', detail: 'Your o
         const results = (r.content || []).filter((b: any) => b.type === 'tool_use').map((b: any) => { const x = exec!(b.name, b.input || {}); return { type: 'tool_result', tool_use_id: b.id, content: toolResult(x), ...(x.ok ? {} : { is_error: true }) }; });
         history.push({ role: 'user', content: results });
       } else {
-        const body = { model, messages: [{ role: 'system', content: SYSTEM }, ...history], tools: MCP_TOOLS.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } })) };
-        const r: any = await T().core.invoke('ai_api_chat', { provider: 'openai', body });
-        const m = r.choices?.[0]?.message; if (!m) throw new Error('Empty answer from OpenAI');
+        const tools = MCP_TOOLS.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } }));
+        const call = (withTools: boolean) => T().core.invoke('ai_api_chat', { provider: vendor, baseUrl: vendor === 'compatible' ? baseUrl : null,
+          body: { model, messages: [{ role: 'system', content: SYSTEM }, ...history], ...(withTools ? { tools } : {}) } });
+        let r: any;
+        try { r = await call(vendor !== 'compatible' || !noTools); }
+        catch (e: any) { // a local model that cannot take tools: answer without them, and say so once
+          if (vendor !== 'compatible' || noTools || !/tool|function/i.test(String(e?.message || e))) throw e;
+          noToolsFor = mk; out.say('(This model cannot use HYDRA’s tools, so it can answer questions but not change the drawing. Pick a model with tool support to build or fix circuits.)'); r = await call(false); }
+        const m = r?.choices?.[0]?.message; if (!m) throw new Error(vendor === 'compatible' ? 'Empty answer from your AI server' : 'Empty answer from OpenAI');
+        if (typeof m.content !== 'string') m.content = Array.isArray(m.content) ? m.content.map((b: any) => b?.text || '').join('') : m.content ?? '';
         history.push(m); if (m.content?.trim()) out.say(m.content.trim());
         if (!m.tool_calls?.length) { lastLen = thread.peek().length; return; }
-        m.tool_calls.forEach((c: any) => { let a: any = {}; try { a = JSON.parse(c.function?.arguments || '{}'); } catch { } const x = exec!(c.function?.name, a); history.push({ role: 'tool', tool_call_id: c.id, content: toolResult(x) }); });
+        m.tool_calls.forEach((c: any) => { const x = exec!(c.function?.name, args(c.function?.arguments)); history.push({ role: 'tool', tool_call_id: c.id, content: toolResult(x) }); });
       }
     }
     out.say('(Stopped after 16 tool rounds.)');
@@ -111,5 +125,10 @@ export function registerDesktopProviders() {
   registerProvider(cliProvider('codex-cli', 'ChatGPT · Codex CLI', 'Your own Codex CLI (experimental)'));
   registerProvider(apiProvider);
   refreshCli(); refreshKeys();
+}
+/** the phone app: only the own API key (Anthropic, OpenAI or any OpenAI-compatible server); no CLI, no MCP */
+export function registerPhoneProviders() {
+  registerProvider(apiProvider);
+  refreshKeys();
 }
 export { push };

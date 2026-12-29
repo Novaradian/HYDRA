@@ -1,0 +1,16 @@
+{
+ "schema": "hydra.library/1",
+ "id": "sample.electric",
+ "name": "Sample electrical library",
+ "version": "1.0.0",
+ "domains": [
+  "electrical"
+ ],
+ "author": "HYDRA",
+ "license": "MIT",
+ "description": "Shows the library format for electrical parts: sensor, lamp, coil and limit switch that use HYDRA's electrical logic, and one part that is drawn only.",
+ "items": "library.json",
+ "categories": [
+  "Sample electrical parts"
+ ]
+}

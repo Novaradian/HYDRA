@@ -1,0 +1,30 @@
+{
+  "name": "hydra-mobile",
+  "version": "0.8.0",
+  "private": true,
+  "description": "HYDRA for Android and iOS: the HYDRA web app (../app) inside a Capacitor shell",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs",
+    "sync": "node build.mjs && npx cap sync",
+    "test": "node test/run.mjs"
+  },
+  "dependencies": {
+    "@aparajita/capacitor-secure-storage": "8.0.1",
+    "@capacitor/android": "8.7.1",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/filesystem": "8.1.6",
+    "@capacitor/haptics": "8.0.2",
+    "@capacitor/ios": "8.7.1",
+    "@capacitor/share": "8.0.3",
+    "@capacitor/splash-screen": "8.0.2",
+    "@capacitor/status-bar": "8.0.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.1",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  },
+  "engines": { "node": ">=22" }
+}

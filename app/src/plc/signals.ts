@@ -8,15 +8,17 @@
 //   cyl:<cylinder>      cylinder or rotary actuator: end positions (+ / −), position and speed
 //   pg:<part>           pressure gauge / transducer reading
 //   prop:<valve>:<a|b>  proportional solenoid command (%)   disp:<pump> variable pump displacement (%)
+//   0.8 PLC cards (plc/cards.ts): di: do: dof: ai: aie: aiw: aio: ao: ti: tie: tiw: tio: hsc: pto: cpu: saf:  (card part id, channel)
 import { geomOf, isConn, isAsm, type Geom } from '../designer/geom';
 import * as E from '../designer/elec';
+import { cardSignals } from './cards';
 
 export type SigDir = 'in' | 'out' | 'ain' | 'aout';
 export type Sig = { id: string; tag: string; addr: string; dir: SigDir; desc: string; unit?: string; src: string; go?: { sheet: string; comp: string }; estop?: boolean; nc?: boolean };
 export type Cyl = { id: string; tag: string; desc: string; stroke: number; go?: { sheet: string; comp: string } };
 export type SigTable = { sigs: Sig[]; byId: Map<string, Sig>; cyls: Cyl[]; cylById: Map<string, Cyl> };
 
-const idOf = (g: Geom) => g.item?.id || '';
+const idOf = (g: Geom) => g.item?.simAs || g.item?.id || '';
 const SWITCH_RE = /pswitch|pe_switch|vacswitch|tempswitch|levelswitch/;
 const GAUGE_RE = /gauge|ptrans|transduc|psensor/;
 const isEstopDev = (g: Geom) => /estop|e_stop|emergency/i.test(idOf(g) + ' ' + g.name);
@@ -58,7 +60,9 @@ export function signals(p: any): SigTable {
       }
     }));
   }
-  const ord = (s: Sig) => (s.src === 'plc' ? 0 : 1);
+  // 0.8: PLC cards: channels, counts, status flags and commands (plc/cards.ts)
+  if (p) cardSignals(p).forEach(s => sigs.push(s));
+  const ord = (s: Sig) => (s.src === 'plc' ? 0 : s.src === 'card' ? 1 : 2);
   sigs.sort((a, b) => a.dir.localeCompare(b.dir) || ord(a) - ord(b) || (a.addr || a.tag).localeCompare(b.addr || b.tag, undefined, { numeric: true }));
   cyls.sort((a, b) => a.tag.localeCompare(b.tag, undefined, { numeric: true }));
   const t: SigTable = { sigs, byId: new Map(sigs.map(s => [s.id, s])), cyls, cylById: new Map(cyls.map(c => [c.id, c])) };

@@ -1,0 +1,10 @@
+[package]
+name = "hydra-elec"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "HYDRA electric simulation: control circuits (supplies, switches, coils and relays, timers, loads, fuses, breakers, overloads), VFD and servo drive behaviour models"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }

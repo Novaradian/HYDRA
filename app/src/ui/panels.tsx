@@ -16,9 +16,12 @@ import { fmtDate, pickFile, round, uid } from '../util';
 import { unitFor, convert } from '../units';
 import { t } from '../i18n';
 import { kvSet } from '../db';
+import { packItems, packs } from '../library/packs';
 
 const STD_SVG: Record<string, string> = Object.fromEntries(STD.map(it => [it.id, entsToSvg(it.ents!, it.ports)]));
-export const partSvg = (it: any) => it?.valve ? valveSvg(it.valve, it.id) : (STD_SVG[it?.id] || '');
+const PACK_SVG = new Map<string, string>(); packs.subscribe(() => PACK_SVG.clear());
+const packSvg = (it: any) => { if (!it?.pack || !it.ents) return ''; let s = PACK_SVG.get(it.id); if (s == null) { s = entsToSvg(it.ents, it.ports); PACK_SVG.set(it.id, s); } return s; };
+export const partSvg = (it: any) => it?.valve ? valveSvg(it.valve, it.id) : (STD_SVG[it?.id] || packSvg(it));
 export const libSvg = (it: any) => !it ? '' : it.type === 'valve' ? valveSvg(it.definition, it.item_id + '@' + it.version + '@' + (it.modified || '')) : symbolSpecSvg(it.definition);
 const sel = (kind: any, id: string, e?: MouseEvent) => {
   const cur = S.selection.value;
@@ -51,20 +54,23 @@ export function HistoryPanel() {
 }
 
 // ================= Component Library =================
-const wsDomains = () => S.workspace.value === 'electrical' ? ['electrical'] : S.workspace.value === 'plc' ? ['hydraulic', 'pneumatic', 'electrical'] : ['hydraulic', 'pneumatic'];
+// 0.8: one library for every sheet (no workspace filter): Master library (Hydraulic, Electric, Pneumatic), then Imported
+const wsDomains = () => ['hydraulic', 'electrical', 'pneumatic'];
 export function ComponentsPanel() {
   const [q, setQ] = useState(''); const [tag, setTag] = useState(''); const [view, setView] = useState<'grid' | 'list'>('grid'); const [shut, setShut] = useState<Record<string, boolean>>({}); const inp = useRef<HTMLInputElement>(null);
   useFocus('components', inp);
-  const all: StdItem[] = [...STD.slice(0, 16), ...S.stdValveItems.value, ...STD.slice(16)].filter(x => wsDomains().includes(x.domain));
-  const fuse = useMemo(() => new Fuse(all, { keys: ['name', 'tags', 'category', 'cls'], threshold: 0.35, ignoreLocation: true }), [all.length, S.workspace.value]);
+  const all: StdItem[] = [...STD.slice(0, 16), ...S.stdValveItems.value, ...STD.slice(16), ...packItems.value].filter(x => wsDomains().includes(x.domain));
+  const fuse = useMemo(() => new Fuse(all, { keys: ['name', 'tags', 'category', 'cls'], threshold: 0.35, ignoreLocation: true }), [all.length, S.workspace.value, packs.value]);
   let items = q.trim() ? fuse.search(q.trim()).map(r => r.item) : all; if (tag) items = items.filter(x => x.tags.includes(tag));
   const tagCount: Record<string, number> = {}; all.forEach(x => x.tags.forEach(tg => tagCount[tg] = (tagCount[tg] || 0) + 1));
   const topTags = Object.entries(tagCount).sort((a, b) => b[1] - a[1]).slice(0, 9).map(x => x[0]);
-  const cats: Record<string, StdItem[]> = {}; items.forEach(x => (cats[(x.domain === 'pneumatic' ? 'Pneumatic · ' : x.domain === 'electrical' ? '' : '') + x.category] ||= []).push(x));
+  const builtin = new Set(packs.value.filter(pk => pk.builtin).map(pk => pk.manifest.id)); const imported = (x: any) => !!x.pack && !builtin.has(x.pack);
+  const DOM_N: Record<string, string> = { hydraulic: 'Hydraulic', electrical: 'Electric', pneumatic: 'Pneumatic' }; const DOM_O: Record<string, number> = { hydraulic: 0, electrical: 1, pneumatic: 2 };
+  const cats: Record<string, StdItem[]> = {}; [...items].sort((a: any, b: any) => (+imported(a) - +imported(b)) || (DOM_O[a.domain] - DOM_O[b.domain])).forEach((x: any) => (cats[(imported(x) ? 'Imported · ' : 'Master · ' + DOM_N[x.domain] + ' · ') + x.category] ||= []).push(x));
   const proj = !!S.project.value;
   return <div class="panel">
     <div class="ptools"><div class="searchin"><Icon name="search" size={14} /><input ref={inp} value={q} placeholder={t('Search parts (Ctrl+F)')} aria-label={t('Search standard parts')} onInput={(e: any) => setQ(e.target.value)} />{q && <button class="iconbtn" aria-label={t('Clear search')} onClick={() => setQ('')}><Icon name="x" size={13} /></button>}</div>
-      <Btn kind="tb" icon={view === 'grid' ? 'list' : 'layout-grid'} title={view === 'grid' ? t('List view') : t('Grid view')} onClick={() => setView(view === 'grid' ? 'list' : 'grid')} /></div>
+      <Btn kind="tb" icon={view === 'grid' ? 'list' : 'layout-grid'} title={view === 'grid' ? t('List view') : t('Grid view')} onClick={() => setView(view === 'grid' ? 'list' : 'grid')} /><Btn kind="tb" icon="package" title={t('Part libraries (import / remove library zips)')} onClick={() => S.openModal('packs')} /></div>
     <div class="chips" role="group" aria-label={t('Filter by tag')}>{topTags.map(tg => <button class={'chip ' + (tag === tg ? 'on' : '')} aria-pressed={tag === tg} onClick={() => setTag(tag === tg ? '' : tg)}>{tg}</button>)}</div>
     <div class="scroll">{Object.keys(cats).length ? Object.entries(cats).map(([c, list]) => <div class="cat">
       <button class="cathead" aria-expanded={!shut[c]} onClick={() => setShut({ ...shut, [c]: !shut[c] })}><Icon name={shut[c] ? 'chevron-right' : 'chevron-down'} size={13} />{t(c)}<small>{list.length}</small></button>
@@ -75,7 +81,7 @@ export function ComponentsPanel() {
         <Thumb svg={partSvg(it)} alt="" /><span class="pname">{it.name}{S.settings.value.showIds && <small class="pid">{it.id}</small>}</span>
         <StarBtn refId={'std:' + it.id} label={it.name} icon="component" scope={proj ? 'project' : 'global'} type="library_item" />
       </div>)}</div>}</div>) : <Empty icon="search" title={t('No parts match')}><p>{t('Try another word or clear the tag filter.')}</p></Empty>}</div>
-    <div class="pfoot muted">{items.length} {t('parts')} · {S.workspace.value === 'electrical' ? 'IEC 60617' : S.workspace.value === 'plc' ? 'ISO 1219-1 · IEC 60617' : 'ISO 1219-1'} · {t('drag onto Starred to pin')}</div>
+    <div class="pfoot muted">{items.length} {t('parts')} · {'ISO 1219-1 · IEC 60617'} · {t('drag onto Starred to pin')}</div>
   </div>;
 }
 
@@ -340,7 +346,7 @@ function NodeInspector({ id }: { id: string }) {
     <TextField label={t('Name')} value={n.name} required maxLength={80} onCommit={v => S.renameNode(id, v)} />
     {n.type === 'sheet' && <div class="fgrid"><label class="fld"><span class="lbl">{t('Sheet type')}</span><select class="in" value={n.sheetType} onChange={(e: any) => S.setNodeProps([id], { sheetType: e.target.value })}><option value="hydraulic">{t('Hydraulic')}</option><option value="pneumatic">{t('Pneumatic')}</option><option value="electric">{t('Electric')}</option></select></label>
       <label class="fld"><span class="lbl">{t('Sheet size')}</span><select class="in" value={n.size} onChange={(e: any) => S.setNodeProps([id], { size: e.target.value })}>{['A4', 'A3', 'A2', 'A1', 'A0'].map(x => <option>{x}</option>)}</select></label></div>}
-    {n.type === 'program' && <label class="fld"><span class="lbl">{t('Language')}</span><select class="in" value={n.language || 'Blocks'} disabled><option value="Blocks">{t('Blocks (Logic Coder)')}</option><option value="ST">{t('Structured Text (older file)')}</option></select></label>}
+    {n.type === 'program' && <label class="fld"><span class="lbl">{t('Language')}</span><select class="in" value={n.language || 'Blocks'} disabled><option value="Blocks">{t('Blocks (Logic Coder)')}</option><option value="ST">{t('Structured Text')}</option></select></label>}
     <TextField label={t('Description')} value={n.description || ''} onCommit={v => S.setNodeProps([id], { description: v })} />
     <Row k={t('Created')} v={fmtDate(n.created)} />{circuit && <Row k={t('Parts on sheet')} v={circuit.components?.length || 0} />}{prog && <Row k={t('Program lines')} v={(prog.code || '').split('\n').filter(Boolean).length} />}{n.type === 'assembly' && <Row k={t('Items')} v={n.children.length} />}{S.settings.value.showIds && <Row k="ID" v={id} />}
     <div class="row-end wrap">{leaf && <Btn kind="primary" icon="external-link" label={t('Open')} onClick={() => openNode(id)} />}{leaf && <Btn icon="star" pressed={st} label={st ? t('Starred') : t('Star')} onClick={() => starSelection()} />}<Btn icon="copy" label={t('Duplicate')} onClick={() => { const m = S.duplicateNodes([id]); if (m?.length) S.selection.value = { kind: 'node', ids: m }; }} /><Btn icon="trash-2" kind="danger" label={t('Delete')} onClick={() => deleteSelection()} /></div></div>;

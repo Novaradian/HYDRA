@@ -1,13 +1,14 @@
 // Cross-cutting actions used by commands, panels, tiles and the inspector
 import * as S from './store';
 import { STD, stdToSketchSpec, SAMPLES } from './symbols';
+import { packItem } from './library/packs';
 import { openTool } from './tools';
 import { uid, nowIso, clone, download } from './util';
 import { openBlob, sampleProject, setProject, addSampleSheets } from './project';
 export { focusPanel, toggleGroup, resetLayout, fullscreen } from './layout';
 import { focusPanel } from './layout';
 
-export const stdById = (id: string) => STD.find(x => x.id === id) || S.stdValveItems.value.find((x: any) => x.id === id);
+export const stdById = (id: string) => STD.find(x => x.id === id) || S.stdValveItems.value.find((x: any) => x.id === id) || packItem(id);
 export const libById = (id: string) => S.customLib.value.find(x => x.item_id === id);
 export const DESIGNER_TITLE: Record<string, string> = { hydraulic: 'Hydraulic / Pneumatic Designer', electric: 'Electric Circuit Designer', logic: 'Logic Coder' };
 
@@ -16,6 +17,36 @@ export function openDesigner(kind: 'hydraulic' | 'electric' | 'logic', nodeId?: 
   const id = 'des_' + kind;
   if (!S.tabs.value.find(t => t.id === id)) S.tabs.value = [...S.tabs.value, { id, title: DESIGNER_TITLE[kind], kind: 'designer', designer: kind, docKey: S.activeDoc.value }];
   S.activeTab.value = id;
+}
+/** the Workspace switch (top right): Hydraulic, Pneumatic, Electrical or PLC. It filters the parts and also takes you to the
+ *  matching sheet: the one of that kind you used last (an open tab), else the first in the project tree; with none yet it adds
+ *  one (Undo removes it). PLC opens the active program in the Logic Coder. Without a project it only filters the parts. */
+export function switchWorkspace(w: 'hydraulic' | 'pneumatic' | 'electrical' | 'plc') {
+  S.workspace.value = w; import('./db').then(m => m.kvSet('workspace', w));
+  const p = S.project.value; if (!p) return;
+  const at = S.tabs.value.find(x => x.id === S.activeTab.value); const atNode = at?.nodeId ? p.nodes[at.nodeId] : null;
+  const order: string[] = []; const walk = (id: string) => { const n = p.nodes[id]; if (!n) return; order.push(id); n.children.forEach(walk); };
+  Object.values(p.nodes).filter(n => !n.parent || !p.nodes[n.parent]).forEach(n => walk(n.id));
+  if (w === 'plc') {
+    if (atNode?.type === 'program') return;
+    const progs = order.filter(id => p.nodes[id].type === 'program'); const act = progs.find(id => (p as any).programs?.[id]?.active) || progs.find(id => (p as any).programs?.[id]?.ws) || progs[0];
+    if (act) S.openSheetTab(act); else openDesigner('logic');
+    return;
+  }
+  const st = w === 'electrical' ? 'electric' : w;
+  if (atNode?.type === 'sheet' && atNode.sheetType === st) return;
+  const open = [...S.tabs.value].reverse().find(x => x.nodeId && p.nodes[x.nodeId]?.type === 'sheet' && p.nodes[x.nodeId].sheetType === st);
+  if (open) { S.activeTab.value = open.id; return; }
+  const first = order.find(id => p.nodes[id].type === 'sheet' && p.nodes[id].sheetType === st);
+  if (first) { S.openSheetTab(first); return; }
+  if (S.readOnly.value) { S.toast(`No ${st} sheet in this project`, 'info'); return; }
+  const id = S.addNode('sheet', atNode?.parent || null, st as any); if (id) { S.openSheetTab(id); S.toast(`This project had no ${st} sheet, so a new one was added (Undo removes it)`, 'info'); }
+}
+/** keeps the Workspace switch on the kind of the sheet in front (called when the active tab changes) */
+export function syncWorkspace() {
+  const p = S.project.value; const at = S.tabs.value.find(x => x.id === S.activeTab.value); const n = at?.nodeId ? p?.nodes[at.nodeId] : null;
+  const w = n?.type === 'program' ? 'plc' : n?.type === 'sheet' ? (n.sheetType === 'electric' ? 'electrical' : n.sheetType === 'pneumatic' ? 'pneumatic' : 'hydraulic') : at?.designer === 'logic' ? 'plc' : at?.designer === 'electric' ? 'electrical' : null;
+  if (w && S.workspace.peek() !== w) S.workspace.value = w as any;
 }
 export function openNode(id: string) {
   const n = S.project.value?.nodes[id]; if (!n) return;

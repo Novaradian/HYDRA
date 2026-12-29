@@ -12,6 +12,8 @@ export function round(v: number, sig = 4) { if (!isFinite(v)) return '—'; if (
 export function debounce<F extends (...a: any[]) => void>(fn: F, ms: number) { let t: any; return (...a: Parameters<F>) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
 export function download(name: string, data: Blob | string, type = 'application/octet-stream') {
   const blob = data instanceof Blob ? data : new Blob([data], { type });
+  const n = (window as any).HYDRA_NATIVE; // phone app: a web download goes nowhere, hand the file to the share sheet
+  if (n?.share) { n.share(name, blob).catch((e: any) => { if (!/cancel/i.test(String(e?.message || e))) console.warn('share failed', e); }); return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
 }

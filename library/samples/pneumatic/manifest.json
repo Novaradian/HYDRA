@@ -1,0 +1,17 @@
+{
+ "schema": "hydra.library/1",
+ "id": "sample.pneumatic",
+ "name": "Sample pneumatic library",
+ "version": "1.0.0",
+ "domains": [
+  "pneumatic"
+ ],
+ "author": "HYDRA",
+ "license": "MIT",
+ "description": "Shows the library format for pneumatic parts: valves drawn by HYDRA from a valve definition, a drawn flow control and a drawn cylinder that use HYDRA's simulation models.",
+ "items": "library.json",
+ "categories": [
+  "Sample pneumatic valves",
+  "Sample pneumatic parts"
+ ]
+}

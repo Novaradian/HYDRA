@@ -25,7 +25,7 @@ function fitted(sh: Sheet, c: Ctx, pw: number, ph: number, extra: any = {}) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${pw}mm" height="${ph}mm" viewBox="0 0 ${pw} ${ph}"><rect width="${pw}" height="${ph}" fill="#fff"/><g transform="translate(${r2(ox)} ${r2(oy)}) scale(${r2(sc * 1000) / 1000}) translate(${-vx} ${-vy})">${inner}</g><text x="10" y="${ph - 6}" font-size="3" fill="#3A4757" font-family="${font}">${(c.project || '').replace(/[<&]/g, '')} · ${sh.name.replace(/[<&]/g, '')} · ${sc >= 1 ? '1:1' : 'scale ' + (sc < 1 ? '1:' + r2(1 / sc) : '1:1')} · HYDRA</text></svg>`;
 }
 
-export type Ctx = { sheetNo: number; sheets: number; project?: string; units?: string; fmt: Fmt };
+export type Ctx = { sheetNo: number; sheets: number; project?: string; units?: string; fmt: Fmt; frame?: boolean }; // frame: false leaves out the border and title block
 const fname = (sh: Sheet, ext: string) => `${slug(S.project.value?.manifest.name || 'hydra')}_${slug(sh.name)}.${ext}`;
 function fontCss() { // the app's embedded IBM Plex / JetBrains Mono faces, so exported SVG and PNG look like the screen
   try { return [...document.styleSheets].flatMap(ss => { try { return [...ss.cssRules]; } catch { return []; } }).filter(r => r.constructor.name === 'CSSFontFaceRule').map(r => r.cssText).join('\n'); } catch { return ''; }

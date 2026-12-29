@@ -142,7 +142,11 @@ export class Plc {
     const W = (x: any) => Math.trunc(n(x)) & 0xFFFF;
     const ix = (A: number[], name: string, i: any, id: string) => { const k = Math.trunc(n(i)); if (k < 1 || k > A.length) throw new PlcFault(`Array ${name}: item ${k} is outside 1 … ${A.length}`, id); return k - 1; };
     return {
-      get t() { return rt.t; }, get dt() { return rt.dt; }, get scanNo() { return rt.scanNo; }, v: rt.v,
+      get t() { return rt.t; }, get dt() { return rt.dt; }, get state() { return rt.state; }, get scanNo() { return rt.scanNo; }, v: rt.v,
+      get _rt() { return rt; }, // a Structured Text program translated from Blocks mirrors its state into the runtime (plc/st.ts)
+      // Structured Text breakpoints: the lines marked in the editor ('st:<line>'), and where a scan stopped
+      stLines: () => { const a: number[] = []; rt.bps.forEach(id => { if (id.startsWith('st:')) a.push(+id.slice(3)); }); return a; },
+      stAt(line: number | null) { rt.bpAt = line == null ? null : 'st:' + line; },
       s(id: string) { rt.exec.add(id); if (rt.bps.size && rt.bps.has(id)) { if (rt.skip === id) { rt.skip = null; return false; } rt.bpAt = id; return true; } return false; },
       b: (x: any) => !!x, n,
       cmp(op: string, a: any, b: any) { if (typeof a === 'string' || typeof b === 'string') { a = String(a); b = String(b); } else { a = n(a); b = n(b); } switch (op) { case 'EQ': return a === b; case 'NEQ': return a !== b; case 'LT': return a < b; case 'LTE': return a <= b; case 'GT': return a > b; default: return a >= b; } },
@@ -152,6 +156,9 @@ export class Plc {
       sqrt(a: number, id: string) { if (a < 0) throw new PlcFault('Square root of a negative number', id); return Math.sqrt(a); },
       scale(v: any, i0: any, i1: any, o0: any, o1: any) { const d = n(i1) - n(i0); return d ? n(o0) + (n(v) - n(i0)) * (n(o1) - n(o0)) / d : n(o0); },
       limit: (v: any, lo: any, hi: any) => Math.min(n(hi), Math.max(n(lo), n(v))),
+      // 0.8: NORM_X / SCALE_X (an analog card's counts → 0 … 1 → engineering units)
+      normx: (v: any, a: any, b: any) => n(b) !== n(a) ? (n(v) - n(a)) / (n(b) - n(a)) : 0,
+      scalex: (v: any, a: any, b: any) => n(a) + n(v) * (n(b) - n(a)),
       conv(v: any, to: string) { return to === 'INT' ? Math.trunc(n(v)) : to === 'FLOAT' ? n(v) : to === 'BOOL' ? (typeof v === 'string' ? v === 'TRUE' || v === 'true' || v === '1' : !!n(v)) : String(typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : v); },
       lg(id: string) { const c = (rt.loops.get(id) || 0) + 1; rt.loops.set(id, c); if (c > lim) throw new PlcFault(`Loop limit hit (${lim} iterations in one scan)`, id); },
       wt(id: string, stall: number) { let w = rt.waits.get(id); if (!w) rt.waits.set(id, w = { since: rt.t, stall: stall > 0 ? stall : stall === 0 ? stallDef : Infinity, stalled: false });
@@ -165,7 +172,9 @@ export class Plc {
       aset(id: string, v: any) { rt.aout[id] = n(v); },
       vset(id: string, v: any) { const d = (rt.prog.vars || []).find(x => x.id === id); rt.v[id] = d ? coerce(d, v) : v; },
       latch(id: string, s: any, r: any, mode: string) { const cur = !!rt.v[id]; rt.v[id] = mode === 'RESET' ? !r && (!!s || cur) : !!s || (cur && !r); },
-      timer(name: string, kind: string, IN: any, PT: any) { name = K(name); IN = !!IN; PT = Math.max(0, n(PT)); let T = rt.timers[name]; if (!T) T = rt.timers[name] = { kind, IN: false, Q: false, ET: 0, PT, t0: 0, sc: -9 } as any; T.kind = kind; T.PT = PT; if ((T as any).sc < rt.scanNo - 1) { T.IN = false; if (kind !== 'TOF') { T.Q = false; T.ET = 0; } } (T as any).sc = rt.scanNo;
+      timer(name: string, kind: string, IN: any, PT: any, R?: any) { name = K(name); IN = !!IN; PT = Math.max(0, n(PT)); let T = rt.timers[name]; if (!T) T = rt.timers[name] = { kind, IN: false, Q: false, ET: 0, PT, t0: 0, sc: -9 } as any; T.kind = kind; T.PT = PT; if ((T as any).sc < rt.scanNo - 1) { T.IN = false; if (kind !== 'TOF' && kind !== 'TONR') { T.Q = false; T.ET = 0; } } (T as any).sc = rt.scanNo;
+        // 0.8: TONR (retentive): ET adds up over the scans the input is true, is kept when it drops, cleared by R; Q once ET reaches PT
+        if (kind === 'TONR') { R = !!R; if (R) T.ET = 0; else if (IN && T.IN) T.ET = Math.min(PT, T.ET + (rt.t - T.t0)); T.t0 = rt.t; T.Q = !R && T.ET >= PT - 1e-9; T.IN = IN && !R; return; }
         if (kind === 'TON') { if (IN && !T.IN) T.t0 = rt.t; T.ET = IN ? Math.min(rt.t - T.t0, PT) : 0; T.Q = IN && rt.t - T.t0 >= PT - 1e-9; }
         else if (kind === 'TOF') { if (IN) { T.Q = true; T.ET = 0; } else { if (T.IN) T.t0 = rt.t; T.ET = Math.min(rt.t - T.t0, PT); T.Q = T.Q && rt.t - T.t0 < PT - 1e-9; } }
         else { if (IN && !T.IN && !T.Q) { T.t0 = rt.t; T.Q = true; } if (T.Q) { T.ET = Math.min(rt.t - T.t0, PT); if (rt.t - T.t0 >= PT - 1e-9) T.Q = false; } else if (!IN) T.ET = 0; }

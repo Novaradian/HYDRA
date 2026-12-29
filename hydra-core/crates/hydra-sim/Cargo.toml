@@ -1,0 +1,16 @@
+[package]
+name = "hydra-sim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "HYDRA solver: BDF with events (diffsol + faer sparse LU)"
+
+[dependencies]
+hydra-physics = { path = "../hydra-physics" }
+hydra-plc = { path = "../hydra-plc" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+diffsol = { version = "0.20.3", default-features = false, features = ["faer"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "0.3", features = ["wasm_js"] }

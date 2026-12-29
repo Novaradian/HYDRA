@@ -3,11 +3,12 @@
 // scan (non-blocking). Before every statement the program calls $.s(id) — that records live highlighting and
 // stops at breakpoints. The same walk produces the rule check.
 import type { SigTable } from './signals';
+import { compileST } from './st';
 export const FB_IO = 4; // inputs per function block
 export const listOf = (s: any) => String(s ?? '').split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
 
 export type Var = { id: string; name: string; type: 'BOOL' | 'INT' | 'FLOAT' | 'TIME' | 'STRING'; init: string; comment?: string };
-export type Program = { id: string; name: string; language?: string; ws?: any; sheet?: string; vars?: Var[]; scanMs?: number; active?: boolean; estop?: string; estopNc?: boolean; loopLimit?: number; stall?: number; comment?: string; code?: string };
+export type Program = { fromBlocks?: import('./toST').FromBlocks; id: string; name: string; language?: string; ws?: any; sheet?: string; vars?: Var[]; scanMs?: number; active?: boolean; estop?: string; estopNc?: boolean; loopLimit?: number; stall?: number; comment?: string; code?: string };
 export type PIssue = { level: 'err' | 'warn' | 'info' | 'ok'; text: string; block?: string };
 export type Compiled = { ok: boolean; issues: PIssue[]; js: string; fn: ((rt: any) => any) | null; hats: Record<string, string[]>; conds: Record<string, string>; seqs: SeqInfo[]; timers: string[]; counters: string[]; used: Set<string>; stmts: number };
 export type SeqInfo = { name: string; block: string; steps: { id: string; label: string; block: string; next: string; cond: string }[] };
@@ -23,6 +24,7 @@ export const topBlocks = (ws: any): any[] => ws?.blocks?.blocks || [];
 export function walk(b: any, f: (b: any) => void) { if (!b) return; f(b); Object.values(b.inputs || {}).forEach((i: any) => { walk(i.block, f); if (i.shadow && !i.block) walk(i.shadow, f); }); walk(b.next?.block, f); }
 
 export function compile(prog: Program, t: SigTable): Compiled {
+  if (prog.language === 'ST') return compileST(prog, t); // Structured Text: hydra-core's VM (plc/st.ts)
   const issues: PIssue[] = []; const used = new Set<string>(); const conds: Record<string, string> = {}; const seqs: SeqInfo[] = [];
   const err = (text: string, block?: string) => issues.push({ level: 'err', text, block });
   const warn = (text: string, block?: string) => issues.push({ level: 'warn', text, block });
@@ -33,7 +35,7 @@ export function compile(prog: Program, t: SigTable): Compiled {
   const arrays = new Map<string, { size: number; init: number }>(), sregs = new Set<string>(), pids = new Set<string>(), pars = new Map<string, string[]>();
   const fbs = new Map<string, { ins: string[]; outs: string[]; block: any }>(), fbInst = new Map<string, string>();
   tops.forEach(tb => walk(tb, b => {
-    if (b.type === 'hy_timer') { const n = String(fld(b, 'NAME') || '').trim(); if (timers.has(n)) err(`Timer ${n} is declared twice — give each timer its own name`, ID(b)); timers.add(n); }
+    if (b.type === 'hy_timer' || b.type === 'hy_tonr') { const n = String(fld(b, 'NAME') || '').trim(); if (timers.has(n)) err(`Timer ${n} is declared twice — give each timer its own name`, ID(b)); timers.add(n); }
     if (b.type === 'hy_counter') { const n = String(fld(b, 'NAME') || '').trim(); if (counters.has(n)) err(`Counter ${n} is declared twice`, ID(b)); counters.add(n); }
     if (b.type === 'hy_seq') { const n = String(fld(b, 'NAME') || '').trim(); const s = new Set<string>(); let st = kid(b, 'STEPS'); while (st) { if (st.type === 'hy_step') { const id = String(fld(st, 'ID') || '').trim(); if (s.has(id)) err(`Sequence ${n}: step ${id} exists twice`, st.id); if (id.toUpperCase() === 'END') err(`Sequence ${n}: END is reserved — give the step another name`, st.id); s.add(id); } st = st.next?.block; } if (seqSteps.has(n)) err(`Two sequences are called ${n}`, ID(b)); seqSteps.set(n, s); }
     if (b.type === 'hy_array') { const n = String(fld(b, 'NAME') || '').trim(); if (!n) err('Array: give it a name', ID(b)); else if (arrays.has(n)) err(`Two arrays are called ${n}`, ID(b)); arrays.set(n, { size: Math.max(1, Math.min(10000, Math.trunc(+fld(b, 'SIZE') || 1))), init: +fld(b, 'INIT') || 0 }); }
@@ -77,6 +79,8 @@ export function compile(prog: Program, t: SigTable): Compiled {
       case 'hy_minmax': return `Math.${fld(b, 'OP') === 'MAX' ? 'max' : 'min'}($.n(${V(b, 'A')}), $.n(${V(b, 'B')}))`;
       case 'hy_scale': return `$.scale(${V(b, 'V')}, ${V(b, 'IMIN')}, ${V(b, 'IMAX')}, ${V(b, 'OMIN')}, ${V(b, 'OMAX')})`;
       case 'hy_limit': return `$.limit(${V(b, 'V')}, ${V(b, 'LO')}, ${V(b, 'HI')})`;
+      case 'hy_normx': return `$.normx(${V(b, 'V')}, ${V(b, 'MIN')}, ${V(b, 'MAX')})`;
+      case 'hy_scalex': return `$.scalex(${V(b, 'V')}, ${V(b, 'MIN')}, ${V(b, 'MAX')})`;
       case 'hy_convert': return `$.conv(${V(b, 'V')}, ${Q(fld(b, 'TO'))})`;
       case 'text': return Q(String(fld(b, 'TEXT') ?? ''));
       case 'hy_join': return `(String(${V(b, 'A', 's')}) + String(${V(b, 'B', 's')}))`;
@@ -177,6 +181,7 @@ export function compile(prog: Program, t: SigTable): Compiled {
       case 'hy_var_change': { const v = varOf(fld(b, 'VAR'), b); if (v && (v.type === 'BOOL' || v.type === 'STRING')) err(`CHANGE BY needs a number variable (${v.name} is ${v.type})`, ID(b)); return v ? h + `${ind}$.vset(${Q(v.id)}, $.n($.v[${Q(v.id)}]) + $.n(${V(b, 'D')}));\n` : h; }
       case 'hy_latch': { const v = varOf(fld(b, 'VAR'), b); if (v && v.type !== 'BOOL') err(`LATCH needs a BOOL variable (${v.name} is ${v.type})`, ID(b)); return v ? h + `${ind}$.latch(${Q(v.id)}, ${V(b, 'S', 'b')}, ${V(b, 'R', 'b')}, ${Q(fld(b, 'MODE'))});\n` : h; }
       case 'hy_timer': return h + `${ind}$.timer(${Q(String(fld(b, 'NAME') || ''))}, ${Q(fld(b, 'KIND'))}, ${V(b, 'IN', 'b')}, ${V(b, 'PT')});\n`;
+      case 'hy_tonr': return h + `${ind}$.timer(${Q(String(fld(b, 'NAME') || ''))}, 'TONR', ${V(b, 'IN', 'b')}, ${V(b, 'PT')}, ${V(b, 'R', 'b')});\n`;
       case 'hy_counter': { const k = fld(b, 'KIND'); const up = k !== 'CTD' ? V(b, 'UP', 'b') : 'false', dn = k !== 'CTU' ? V(b, 'DOWN', 'b') : 'false'; const rs = kid(b, 'RESET') ? X(kid(b, 'RESET')) : 'false', ld = kid(b, 'LOAD') ? X(kid(b, 'LOAD')) : 'false'; return h + `${ind}$.counter(${Q(String(fld(b, 'NAME') || ''))}, ${Q(k)}, ${up}, ${dn}, $.b(${rs}), $.b(${ld}), ${V(b, 'PV')});\n`; }
       case 'hy_counter_reset': { const n = String(fld(b, 'NAME') || ''); if (!counters.has(n)) err(`Counter ${n || '?'} is not declared`, ID(b)); return h + `${ind}$.cReset(${Q(n)});\n`; }
       case 'hy_seq': {
@@ -264,7 +269,7 @@ export const HUMAN: Record<string, string> = {
   hy_start: 'ON START', hy_main: 'MAIN LOOP', hy_task: 'TASK', hy_estop: 'ON E-STOP', hy_reset: 'ON RESET', hy_fault: 'ON FAULT',
   controls_if: 'IF', logic_compare: 'Compare', logic_operation: 'AND / OR', logic_negate: 'NOT', logic_boolean: 'TRUE / FALSE', hy_xor: 'XOR', hy_between: 'BETWEEN',
   controls_repeat_ext: 'REPEAT n TIMES', controls_whileUntil: 'REPEAT WHILE / UNTIL', hy_wait: 'WAIT UNTIL', hy_delay: 'DELAY', hy_stop_prog: 'STOP PROGRAM',
-  math_number: 'Number', math_arithmetic: 'Arithmetic', math_single: 'Function', math_round: 'ROUND', hy_mod: 'MOD', hy_minmax: 'MIN / MAX', hy_scale: 'SCALE', hy_limit: 'LIMIT', hy_convert: 'CONVERT',
+  math_number: 'Number', math_arithmetic: 'Arithmetic', math_single: 'Function', math_round: 'ROUND', hy_mod: 'MOD', hy_minmax: 'MIN / MAX', hy_scale: 'SCALE', hy_limit: 'LIMIT', hy_convert: 'CONVERT', hy_normx: 'NORM_X', hy_scalex: 'SCALE_X', hy_tonr: 'TONR',
   text: 'Text', hy_join: 'JOIN', hy_var_get: 'Get variable', hy_var_set: 'SET variable', hy_var_change: 'CHANGE variable', hy_latch: 'SET / RESET LATCH', hy_edge: 'EDGE',
   hy_in: 'Read input', hy_out: 'SET OUTPUT', hy_act: 'ACTIVATE', hy_outs_off: 'ALL OUTPUTS OFF', hy_out_state: 'Output state', hy_cyl: 'Cylinder position', hy_analog: 'Read analog', hy_aout: 'SET ANALOG',
   hy_timer: 'TIMER', hy_timer_q: 'Timer done', hy_timer_et: 'Timer elapsed', hy_for: 'TRUE FOR', hy_counter: 'COUNTER', hy_counter_q: 'Counter done', hy_counter_cv: 'Counter value', hy_counter_reset: 'RESET COUNTER',

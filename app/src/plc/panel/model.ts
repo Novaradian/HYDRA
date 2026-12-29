@@ -98,7 +98,7 @@ export function writeOptions(p: any, T: SigTable, pr: Program, kind: 'bool' | 'n
 // live part settings a panel may change while the machine runs (same as the Properties panel)
 export function liveParams(p: any): Opt[] {
   const o: Opt[] = [];
-  E.fluidSheets(p).forEach(sh => sh.components.forEach(c => { if (isConn(c.ref) || isAsm(c.ref)) return; const g = geomOf(c.ref); const id = g.item?.id || '';
+  E.fluidSheets(p).forEach(sh => sh.components.forEach(c => { if (isConn(c.ref) || isAsm(c.ref)) return; const g = geomOf(c.ref); const id = g.item?.simAs || g.item?.id || '';
     if (g.cls === 'pressure') o.push([`${c.tag} setting (bar) — part`, `live:${c.id}:set`]);
     if (g.cls === 'pump') o.push(/var|pc/.test(id) ? [`${c.tag} displacement (%) — part`, `live:${c.id}:disp`] : [`${c.tag} drive speed (rpm) — part`, `live:${c.id}:n`]);
     if (/throttle|flowctrl|needle|flow_ctrl|fcv/.test(id) || g.cls === 'flow') o.push([`${c.tag} opening (%) — part`, `live:${c.id}:open`]);

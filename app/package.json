@@ -7,7 +7,17 @@
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit -p ."
   },
-  "keywords": ["hydraulics", "pneumatics", "iso-1219", "iec-60617", "cad", "simulation", "plc", "blockly", "offline"],
+  "keywords": [
+    "hydraulics",
+    "pneumatics",
+    "iso-1219",
+    "iec-60617",
+    "cad",
+    "simulation",
+    "plc",
+    "blockly",
+    "offline"
+  ],
   "author": "Jignesh",
   "license": "MIT",
   "dependencies": {
@@ -28,6 +38,7 @@
     "jspdf": "^4.2.1",
     "jszip": "^3.10.2",
     "lucide-preact": "^0.460.0",
+    "pdfjs-dist": "^6.5.438",
     "preact": "^10.29.8",
     "sortablejs": "^1.15.7",
     "svg2pdf.js": "^2.9.0",

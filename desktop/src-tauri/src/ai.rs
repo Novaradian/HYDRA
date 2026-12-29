@@ -339,30 +339,53 @@ pub fn ai_cli_stop(state: State<'_, AiState>, run: String) {
 }
 
 // ---------- own API key: the request goes from here, the key never reaches the page ----------
+// "compatible" = any server that speaks the OpenAI chat format (Ollama, LM Studio, OpenRouter …) at the user's own
+// address; its key is optional (local servers need none).
+fn vendor_name(provider: &str) -> &'static str { match provider { "anthropic" => "Anthropic", "openai" => "OpenAI", _ => "Your AI server" } }
+fn send_err(provider: &str, e: ureq::Error) -> String {
+    match e {
+        ureq::Error::Status(code, r) => {
+            let t = r.into_string().unwrap_or_default();
+            let msg = serde_json::from_str::<Value>(&t).ok().and_then(|v| v["error"]["message"].as_str().or(v["error"].as_str()).map(String::from)).unwrap_or(t);
+            format!("{} answered with error {}: {}", vendor_name(provider), code, msg.chars().take(400).collect::<String>())
+        }
+        e => format!("Network error: {}", e),
+    }
+}
 #[tauri::command(async)]
-pub fn ai_api_chat(provider: String, body: Value) -> Result<Value, String> {
-    let key = key_entry(&provider)?.get_password().map_err(|_| "No API key saved for this provider — add it in Connect an AI".to_string())?;
+pub fn ai_api_chat(provider: String, body: Value, base_url: Option<String>) -> Result<Value, String> {
+    let compat = provider == "compatible";
+    let key = match key_entry(&provider)?.get_password() { Ok(k) => Some(k), Err(_) if compat => None, Err(_) => return Err("No API key saved for this provider — add it in Connect an AI".to_string()) };
     let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(600)).build();
     let req = if provider == "anthropic" {
-        agent.post("https://api.anthropic.com/v1/messages").set("x-api-key", &key).set("anthropic-version", "2023-06-01").set("anthropic-beta", "server-side-fallback-2026-07-01")
+        agent.post("https://api.anthropic.com/v1/messages").set("x-api-key", key.as_deref().unwrap_or_default()).set("anthropic-version", "2023-06-01").set("anthropic-beta", "server-side-fallback-2026-07-01")
+    } else if compat {
+        let url = crate::ai_url::compat_endpoint(base_url.as_deref().unwrap_or(""), "chat/completions")?;
+        let r = agent.post(&url); match &key { Some(k) => r.set("Authorization", &format!("Bearer {}", k)), None => r }
     } else {
-        agent.post("https://api.openai.com/v1/chat/completions").set("Authorization", &format!("Bearer {}", key))
+        agent.post("https://api.openai.com/v1/chat/completions").set("Authorization", &format!("Bearer {}", key.as_deref().unwrap_or_default()))
     };
     match req.set("content-type", "application/json").send_json(body) {
-        Ok(r) => r.into_json::<Value>().map_err(|e| e.to_string()),
-        Err(ureq::Error::Status(code, r)) => {
-            let t = r.into_string().unwrap_or_default();
-            let msg = serde_json::from_str::<Value>(&t).ok().and_then(|v| v["error"]["message"].as_str().map(String::from)).unwrap_or(t);
-            Err(format!("{} error {}: {}", if provider == "anthropic" { "Anthropic" } else { "OpenAI" }, code, msg.chars().take(400).collect::<String>()))
-        }
-        Err(e) => Err(format!("Network error: {}", e)),
+        Ok(r) => r.into_json::<Value>().map_err(|e| format!("{} sent an answer HYDRA could not read: {}", vendor_name(&provider), e)),
+        Err(e) => Err(send_err(&provider, e)),
     }
+}
+/// model names the user's OpenAI-compatible server offers (GET {base}/models)
+#[tauri::command(async)]
+pub fn ai_api_models(base_url: String) -> Result<Vec<String>, String> {
+    let url = crate::ai_url::compat_endpoint(&base_url, "models")?;
+    let key = key_entry("compatible")?.get_password().ok();
+    let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(20)).build();
+    let r = agent.get(&url); let r = match &key { Some(k) => r.set("Authorization", &format!("Bearer {}", k)), None => r };
+    let v: Value = r.call().map_err(|e| send_err("compatible", e))?.into_json().map_err(|e| format!("Your AI server sent a list HYDRA could not read: {}", e))?;
+    let list = v["data"].as_array().or(v["models"].as_array()).cloned().unwrap_or_default();
+    Ok(list.iter().filter_map(|m| m["id"].as_str().or(m["name"].as_str()).map(String::from)).take(300).collect())
 }
 
 // ---------- API keys: Windows Credential Manager; HYDRA never shows a stored key again ----------
 const KEY_SERVICE: &str = "HYDRA AI";
 fn key_entry(provider: &str) -> Result<keyring::Entry, String> {
-    if provider != "anthropic" && provider != "openai" { return Err("Unknown provider".into()); }
+    if provider != "anthropic" && provider != "openai" && provider != "compatible" { return Err("Unknown provider".into()); }
     keyring::Entry::new(KEY_SERVICE, provider).map_err(|e| e.to_string())
 }
 #[tauri::command(async)]

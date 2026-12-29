@@ -1,0 +1,56 @@
+{
+ "note": "Recorded 2026-12-28 from the sim-0.8 build (both engines) before the classic solver was removed. \"core\" = hydra-core readouts then (pump from hydra-core state, shut-off and cooler from the JS equations at hydra-core pressures); \"classic\" = the v0.8.0 solver, kept as the reference the old check compared against. tests/sim08/m01_readouts.ts reads this file. Re-recorded 2026-12-28 (Dec 28 engine fix: h_filter_suction, the suction strainer, now feeds the pump from the tank instead of being dropped): core rows S4 +1 s and S6 +1 s.",
+ "rows": [
+  {
+   "label": "idle 0.5 s",
+   "core": {
+    "t": 0.5,
+    "pumpQ": 64.9,
+    "pumpBar": 100.9,
+    "shutQ": -64.7,
+    "coolerQ": 0.1
+   },
+   "classic": {
+    "t": 0.5,
+    "pumpQ": 64.9,
+    "pumpBar": 102.5,
+    "shutQ": -64.6,
+    "coolerQ": 0.1
+   }
+  },
+  {
+   "label": "S4 +1 s",
+   "core": {
+    "t": 4.42,
+    "pumpQ": 64.7,
+    "pumpBar": 113.6,
+    "shutQ": 108.3,
+    "coolerQ": 88.3
+   },
+   "classic": {
+    "t": 4.3,
+    "pumpQ": 64.7,
+    "pumpBar": 114.9,
+    "shutQ": 109.4,
+    "coolerQ": 29.9
+   }
+  },
+  {
+   "label": "S6 +1 s",
+   "core": {
+    "t": 14,
+    "pumpQ": 66.0,
+    "pumpBar": 35.6,
+    "shutQ": 3.1,
+    "coolerQ": 29.9
+   },
+   "classic": {
+    "t": 12.72,
+    "pumpQ": 66.1,
+    "pumpBar": 32.8,
+    "shutQ": -0.1,
+    "coolerQ": 0.0
+   }
+  }
+ ]
+}

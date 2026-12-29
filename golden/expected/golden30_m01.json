@@ -1,0 +1,479 @@
+{
+ "note": "Recorded 2026-12-28 from the sim-0.8 build before the classic solver was removed: golden #30 (the m01 press with its PLC program) on hydra-core, and on the classic v0.8.0 solver as history (its cycle was 27.82 s; hydra-core's 22.92 s was accepted on 2026-12-17, see golden/accepted.json). tests/engine/golden30_m01.ts compares every run with the hydra-core logs. hydra-core logs re-recorded 2026-12-28 after the Dec 28 engine fix (h_filter_suction now feeds the pump from the tank): cycle 22.92 -> 22.94 s.",
+ "core": {
+  "tCycle": 22.94,
+  "outs": [
+   {
+    "t": 0,
+    "what": "0M1=1"
+   },
+   {
+    "t": 0,
+    "what": "0K1=1"
+   },
+   {
+    "t": 0.01,
+    "what": "0H2=1"
+   },
+   {
+    "t": 0.5,
+    "what": "0H2=0"
+   },
+   {
+    "t": 0.54,
+    "what": "3Y2=1"
+   },
+   {
+    "t": 0.55,
+    "what": "0H3=1"
+   },
+   {
+    "t": 0.55,
+    "what": "3Y2=0"
+   },
+   {
+    "t": 0.95,
+    "what": "0H1=1"
+   },
+   {
+    "t": 2.86,
+    "what": "2Y1=1"
+   },
+   {
+    "t": 9,
+    "what": "0H2=1"
+   },
+   {
+    "t": 9.5,
+    "what": "0H2=0"
+   },
+   {
+    "t": 10,
+    "what": "0H2=1"
+   },
+   {
+    "t": 10.5,
+    "what": "0H2=0"
+   },
+   {
+    "t": 11,
+    "what": "0H2=1"
+   },
+   {
+    "t": 11.5,
+    "what": "0H2=0"
+   },
+   {
+    "t": 12,
+    "what": "0H2=1"
+   },
+   {
+    "t": 12.5,
+    "what": "0H2=0"
+   },
+   {
+    "t": 13,
+    "what": "0H2=1"
+   },
+   {
+    "t": 13.5,
+    "what": "0H2=0"
+   },
+   {
+    "t": 14,
+    "what": "0H2=1"
+   },
+   {
+    "t": 14.5,
+    "what": "0H2=0"
+   },
+   {
+    "t": 15,
+    "what": "0H2=1"
+   },
+   {
+    "t": 15.5,
+    "what": "0H2=0"
+   },
+   {
+    "t": 16,
+    "what": "0H2=1"
+   },
+   {
+    "t": 16.5,
+    "what": "0H2=0"
+   },
+   {
+    "t": 17,
+    "what": "0H2=1"
+   },
+   {
+    "t": 17.5,
+    "what": "0H2=0"
+   },
+   {
+    "t": 19,
+    "what": "0H2=1"
+   },
+   {
+    "t": 19.5,
+    "what": "0H2=0"
+   },
+   {
+    "t": 19.92,
+    "what": "1Y3=1"
+   },
+   {
+    "t": 20,
+    "what": "0H2=1"
+   },
+   {
+    "t": 20.07,
+    "what": "0H2=0"
+   },
+   {
+    "t": 20.56,
+    "what": "1Y3=0"
+   },
+   {
+    "t": 23.11,
+    "what": "3Y1=1"
+   },
+   {
+    "t": 23.11,
+    "what": "2Y1=0"
+   },
+   {
+    "t": 23.27,
+    "what": "3Y2=1"
+   },
+   {
+    "t": 23.27,
+    "what": "3Y1=0"
+   },
+   {
+    "t": 23.86,
+    "what": "3Y2=0"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0.01,
+    "what": "AUTO:S0"
+   },
+   {
+    "t": 0.52,
+    "what": "HOMING:H1"
+   },
+   {
+    "t": 0.53,
+    "what": "HOMING:H2"
+   },
+   {
+    "t": 0.54,
+    "what": "HOMING:H3"
+   },
+   {
+    "t": 0.55,
+    "what": "HOMING:H9"
+   },
+   {
+    "t": 0.74,
+    "what": "HOMING:H0"
+   },
+   {
+    "t": 0.96,
+    "what": "AUTO:S1"
+   },
+   {
+    "t": 2.86,
+    "what": "AUTO:S2"
+   },
+   {
+    "t": 3.09,
+    "what": "AUTO:S3"
+   },
+   {
+    "t": 3.4,
+    "what": "AUTO:S4"
+   },
+   {
+    "t": 12.97,
+    "what": "AUTO:S5"
+   },
+   {
+    "t": 12.99,
+    "what": "AUTO:S6"
+   },
+   {
+    "t": 18.4,
+    "what": "AUTO:S7"
+   },
+   {
+    "t": 19.92,
+    "what": "AUTO:S8"
+   },
+   {
+    "t": 20.56,
+    "what": "AUTO:S9"
+   },
+   {
+    "t": 22.36,
+    "what": "AUTO:S10"
+   },
+   {
+    "t": 23.11,
+    "what": "AUTO:S11"
+   },
+   {
+    "t": 23.87,
+    "what": "AUTO:S12"
+   },
+   {
+    "t": 23.88,
+    "what": "AUTO:S0"
+   },
+   {
+    "t": 23.89,
+    "what": "AUTO:S1"
+   }
+  ],
+  "dt": 0.01,
+  "homed": true,
+  "cycled": true
+ },
+ "classic": {
+  "tCycle": 27.82,
+  "outs": [
+   {
+    "t": 0,
+    "what": "0M1=1"
+   },
+   {
+    "t": 0,
+    "what": "0K1=1"
+   },
+   {
+    "t": 0.01,
+    "what": "0H2=1"
+   },
+   {
+    "t": 0.5,
+    "what": "0H2=0"
+   },
+   {
+    "t": 0.54,
+    "what": "3Y2=1"
+   },
+   {
+    "t": 0.55,
+    "what": "0H3=1"
+   },
+   {
+    "t": 0.55,
+    "what": "3Y2=0"
+   },
+   {
+    "t": 0.95,
+    "what": "0H1=1"
+   },
+   {
+    "t": 2.76,
+    "what": "2Y1=1"
+   },
+   {
+    "t": 9,
+    "what": "0H2=1"
+   },
+   {
+    "t": 9.5,
+    "what": "0H2=0"
+   },
+   {
+    "t": 10,
+    "what": "0H2=1"
+   },
+   {
+    "t": 10.5,
+    "what": "0H2=0"
+   },
+   {
+    "t": 11,
+    "what": "0H2=1"
+   },
+   {
+    "t": 11.5,
+    "what": "0H2=0"
+   },
+   {
+    "t": 12,
+    "what": "0H2=1"
+   },
+   {
+    "t": 12.5,
+    "what": "0H2=0"
+   },
+   {
+    "t": 13,
+    "what": "0H2=1"
+   },
+   {
+    "t": 13.5,
+    "what": "0H2=0"
+   },
+   {
+    "t": 14,
+    "what": "0H2=1"
+   },
+   {
+    "t": 14.5,
+    "what": "0H2=0"
+   },
+   {
+    "t": 15,
+    "what": "0H2=1"
+   },
+   {
+    "t": 15.5,
+    "what": "0H2=0"
+   },
+   {
+    "t": 16,
+    "what": "0H2=1"
+   },
+   {
+    "t": 16.5,
+    "what": "0H2=0"
+   },
+   {
+    "t": 18,
+    "what": "0H2=1"
+   },
+   {
+    "t": 18.5,
+    "what": "0H2=0"
+   },
+   {
+    "t": 18.88,
+    "what": "1Y3=1"
+   },
+   {
+    "t": 19,
+    "what": "0H2=1"
+   },
+   {
+    "t": 19.5,
+    "what": "0H2=0"
+   },
+   {
+    "t": 25.46,
+    "what": "1Y3=0"
+   },
+   {
+    "t": 27.95,
+    "what": "3Y1=1"
+   },
+   {
+    "t": 27.95,
+    "what": "2Y1=0"
+   },
+   {
+    "t": 28.12,
+    "what": "3Y2=1"
+   },
+   {
+    "t": 28.12,
+    "what": "3Y1=0"
+   },
+   {
+    "t": 28.74,
+    "what": "3Y2=0"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0.01,
+    "what": "AUTO:S0"
+   },
+   {
+    "t": 0.52,
+    "what": "HOMING:H1"
+   },
+   {
+    "t": 0.53,
+    "what": "HOMING:H2"
+   },
+   {
+    "t": 0.54,
+    "what": "HOMING:H3"
+   },
+   {
+    "t": 0.55,
+    "what": "HOMING:H9"
+   },
+   {
+    "t": 0.74,
+    "what": "HOMING:H0"
+   },
+   {
+    "t": 0.96,
+    "what": "AUTO:S1"
+   },
+   {
+    "t": 2.76,
+    "what": "AUTO:S2"
+   },
+   {
+    "t": 2.99,
+    "what": "AUTO:S3"
+   },
+   {
+    "t": 3.3,
+    "what": "AUTO:S4"
+   },
+   {
+    "t": 11.72,
+    "what": "AUTO:S5"
+   },
+   {
+    "t": 11.73,
+    "what": "AUTO:S6"
+   },
+   {
+    "t": 17.36,
+    "what": "AUTO:S7"
+   },
+   {
+    "t": 18.88,
+    "what": "AUTO:S8"
+   },
+   {
+    "t": 25.46,
+    "what": "AUTO:S9"
+   },
+   {
+    "t": 27.32,
+    "what": "AUTO:S10"
+   },
+   {
+    "t": 27.95,
+    "what": "AUTO:S11"
+   },
+   {
+    "t": 28.75,
+    "what": "AUTO:S12"
+   },
+   {
+    "t": 28.76,
+    "what": "AUTO:S0"
+   },
+   {
+    "t": 28.77,
+    "what": "AUTO:S1"
+   }
+  ],
+  "dt": 0.01,
+  "homed": true,
+  "cycled": true
+ }
+}

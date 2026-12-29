@@ -7,6 +7,7 @@ use std::{fs, path::PathBuf, time::UNIX_EPOCH};
 use tauri::{ipc::Request, ipc::Response, AppHandle, Manager};
 
 pub mod ai;
+pub mod ai_url;
 
 const KEEP_BACKUPS: usize = 10;
 const AREAS: [&str; 4] = ["projects", "autosave", "backups", "samples"];
@@ -132,7 +133,7 @@ pub fn run() {
         }))
         .manage(ai::AiState::default())
         .invoke_handler(tauri::generate_handler![hydra_info, hydra_list, hydra_read, hydra_write, hydra_delete, hydra_reveal, hydra_startup_name, hydra_startup_read,
-            ai::ai_mcp_listen, ai::ai_mcp_reply, ai::ai_claude_config, ai::ai_cli_detect, ai::ai_key_set, ai::ai_key_has, ai::ai_key_delete,
+            ai::ai_mcp_listen, ai::ai_mcp_reply, ai::ai_claude_config, ai::ai_cli_detect, ai::ai_key_set, ai::ai_key_has, ai::ai_key_delete, ai::ai_api_models,
             ai::ai_cli_run, ai::ai_cli_stop, ai::ai_api_chat])
         .build(tauri::generate_context!())
         .expect("error while running HYDRA")

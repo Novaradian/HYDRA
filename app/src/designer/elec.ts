@@ -4,10 +4,13 @@
 // 1S1, a PLC output Q0.0 wired to coil 1Y1 drives that solenoid.
 import { geomOf, isConn, isAsm, valveRest, type Geom } from './geom';
 import { ZONES, drawArea, paperOf, isInfinite, livePts, endKey, r2, type Sheet, type Comp, type Issue } from './model';
+import { CARD_IDS, CHANNELS, ADDR0, chAddr, linkKeys, linkTag, type CardKind } from '../plc/cardspec';
+import { elecView, fluidView, hasElecContent, isElecComp } from './mixed';
+export { elecView, fluidView, hasElecContent, isElecComp as isElecPart };
 
 export const isElec = (sh: { type?: string } | null | undefined) => sh?.type === 'electric';
 const esc = (s: any) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const idOf = (g: Geom) => g.item?.id || '';
+const idOf = (g: Geom) => g.item?.simAs || g.item?.id || ''; // library parts use the model they name (simAs)
 
 // ---------- what each electrical part is ----------
 export const COIL_IDS = new Set(['e_coil', 'e_sol', 'e_coil_ton', 'e_coil_tof']);
@@ -18,19 +21,24 @@ const FLUID_SWITCH: Record<string, RegExp> = { e_pswitch: /pswitch|pe_switch|vac
 const MOTOR_IDS = new Set(['e_motor3', 'e_motor_dc']);
 const PASS_THROUGH = new Set(['e_terminal', 'e_plug']); // same potential on both sides
 export const isPlc = (g: Geom) => g.cls === 'plc';
+export const isCardPart = (g: Geom) => !!CARD_IDS[idOf(g)]; // 0.8: a PLC card (plc/cards.ts)
 export const isLabel = (g: Geom) => idOf(g) === 'e_label';
 
 // IEC 81346-2 code letters for new electrical parts (relay K, switch S, sensor B, signal H, motor M, protection F/Q, supply G …)
-const ELETTER: Record<string, string> = { contact: 'K', coil: 'K', timer: 'K', pushbutton: 'S', switch: 'S', sensor: 'B', lamp: 'H', signal: 'H', motor: 'M', fuse: 'F', breaker: 'Q', overload: 'F', supply: 'G', transformer: 'T', terminal: 'X', connector: 'X', passive: 'R', load: 'E', earth: 'PE', netlabel: 'W' };
+const ELETTER: Record<string, string> = { contact: 'K', coil: 'K', timer: 'K', pushbutton: 'S', switch: 'S', sensor: 'B', lamp: 'H', signal: 'H', motor: 'M', fuse: 'F', breaker: 'Q', overload: 'F', supply: 'G', transformer: 'T', terminal: 'X', connector: 'X', passive: 'R', load: 'E', earth: 'PE', netlabel: 'W', plccard: 'K' };
 const EITEM: Record<string, string> = { e_sol: 'Y', e_isolator: 'Q', e_capacitor: 'C', e_diode: 'V', e_led: 'H', e_overload_nc: 'F' };
-export const elecLetter = (it: any) => EITEM[it?.id] || ELETTER[it?.cls] || 'Z';
+export const elecLetter = (it: any) => EITEM[it?.id] || EITEM[it?.simAs] || ELETTER[it?.cls] || 'Z';
 
 // ---------- project helpers ----------
 export function sheetsInOrder(p: any): string[] { return Object.values(p?.nodes || {}).filter((n: any) => n.type === 'sheet').map((n: any) => n.id); }
 // sheets not opened yet (or from older files) may lack arrays or positions: read them safely
 const safe = (c: any): Sheet => c.components && c.pipes && c.junctions && !c.components.some((x: any) => !x.id || typeof x.x !== 'number') ? c : { ...c, components: (c.components || []).filter((x: any) => x.id && typeof x.x === 'number'), pipes: c.pipes || [], junctions: c.junctions || [], texts: c.texts || [], enclosures: c.enclosures || [] };
-export const elecSheets = (p: any): Sheet[] => sheetsInOrder(p).map(id => p.circuits[id]).filter((c: any) => c && isElec(c)).map(safe);
-export const fluidSheets = (p: any): Sheet[] => sheetsInOrder(p).map(id => p.circuits[id]).filter((c: any) => c && !isElec(c)).map(safe);
+// 0.8: a hydraulic / pneumatic sheet with electric parts and wires on it (designer/mixed.ts) is an electric sheet too, seen
+// through its electric view (same sheet id), and a fluid sheet seen through its fluid view
+export const elecSheets = (p: any): Sheet[] => sheetsInOrder(p).map(id => p.circuits[id]).filter((c: any) => c && (isElec(c) || hasElecContent(c))).map((c: any) => isElec(c) ? safe(c) : elecView(safe(c))!);
+export const fluidSheets = (p: any): Sheet[] => sheetsInOrder(p).map(id => p.circuits[id]).filter((c: any) => c && !isElec(c)).map((c: any) => fluidView(safe(c)));
+/** has this sheet an electric side (an electric sheet, or a fluid sheet with electric parts on it)? */
+export const hasElecSide = (sh: any) => isElec(sh) || hasElecContent(sh);
 export const sheetName = (p: any, id: string) => p?.nodes?.[id]?.name || p?.circuits?.[id]?.name || '';
 // location in the drawing set: /sheet.column (ISO 5457 zone column), as on DIN / IEC wiring diagrams
 export function locOf(p: any, sh: Sheet, x: number) {
@@ -64,7 +72,7 @@ export function emodel(p: any): EModel {
   const uni = (a: string, b: string) => { const ra = f(a), rb = f(b); if (ra !== rb) par.set(ra, rb); };
   const labels = new Map<string, string>(); const sheets = elecSheets(p); const pins: [string, Sheet, Comp, string][] = [];
   sheets.forEach(sh => {
-    sh.components.forEach(c => { const g = geomOf(c.ref); g.ports.forEach(q => { const k = `${sh.id}|c:${c.id}:${q.key}`; f(k); pins.push([k, sh, c, q.key]); });
+    sh.components.forEach(c => { const g = geomOf(c.ref); g.ports.forEach(q => { if (g.domain !== 'electrical' && q.domain !== 'electrical') return; const k = `${sh.id}|c:${c.id}:${q.key}`; f(k); pins.push([k, sh, c, q.key]); });
       if (PASS_THROUGH.has(idOf(g)) && g.ports.length >= 2) uni(`${sh.id}|c:${c.id}:${g.ports[0].key}`, `${sh.id}|c:${c.id}:${g.ports[1].key}`);
       if (isLabel(g) && g.ports[0]) { const nm = 'L:' + String(c.tag || '').trim().toUpperCase(); if (labels.has(nm)) uni(labels.get(nm)!, `${sh.id}|c:${c.id}:${g.ports[0].key}`); else labels.set(nm, `${sh.id}|c:${c.id}:${g.ports[0].key}`); } });
     sh.pipes.forEach(w => { const a = w.a ? `${sh.id}|${endKey(w.a)}` : `${sh.id}|f:${w.id}:a`, b = w.b ? `${sh.id}|${endKey(w.b)}` : `${sh.id}|f:${w.id}:b`; uni(a, b); par.set(`${sh.id}|w:${w.id}`, f(a)); });
@@ -124,7 +132,7 @@ export function plcIo(p: any): PlcRow[] {
 // ---------- the machine tag table (hydraulic / pneumatic ↔ electrical ↔ PLC) ----------
 export type TagRow = { tag: string; fluid: string; elec: string; plc: string; status: 'linked' | 'open' | 'error'; note: string; go?: { sheet: string; comp: string } };
 export function machineTags(p: any): TagRow[] {
-  const sol = valveSolenoids(p), fl = fluidByTag(p), parts = elecParts(p), io = plcIo(p); const rows: TagRow[] = [];
+  const sol = valveSolenoids(p), fl = fluidByTag(p), parts = elecParts(p), io = plcIo(p); const rows: TagRow[] = []; const sol0 = sol;
   const plcFor = (comp: string) => io.filter(r => r.devices.some(d => d.ref.comp.id === comp)).map(r => r.addr).join(', ');
   const elecWith = (tag: string, pred: (e: ElRef) => boolean) => parts.filter(e => String(e.comp.tag).trim() === tag && pred(e));
   // valve solenoids
@@ -136,6 +144,14 @@ export function machineTags(p: any): TagRow[] {
   parts.forEach(e => { const id = idOf(e.g); const tg = String(e.comp.tag || '').trim(); const lk = linkOf(p, e, { sol, fl });
     if (id === 'e_sol' && !solTags.has(tg)) rows.push({ tag: tg, fluid: '—', elec: `solenoid coil ${locOf(p, e.sheet, e.comp.x)}`, plc: plcFor(e.comp.id), status: 'open', note: 'no valve solenoid has this tag', go: { sheet: e.sheet.id, comp: e.comp.id } });
     else if (lk && id !== 'e_sol') rows.push({ tag: tg, fluid: lk.text, elec: `${e.g.name.split(',')[0]} ${locOf(p, e.sheet, e.comp.x)}`, plc: plcFor(e.comp.id), status: lk.ok ? 'linked' : 'error', note: lk.ok ? '' : lk.text, go: { sheet: e.sheet.id, comp: e.comp.id } }); });
+  // 0.8: PLC card channels linked by tag (their Link fields): tag ↔ card channel ↔ address
+  parts.forEach(e => { const k = CARD_IDS[idOf(e.g)]; if (!k) return; const v = e.comp.values || {}; const st = String(v.addr || ADDR0[k] || '');
+    linkKeys(k, v).forEach(({ key, ch }) => { const raw = String(v[key] || '').trim(); const tg = linkTag(raw); const i = +key.slice(1) || 0; const addr = k === 'hsc' || k === 'pto' ? st : chAddr(st, i);
+      const f = fl.get(tg) || []; const el = parts.filter(x => x !== e && String(x.comp.tag || '').trim() === tg && /drive/.test(x.g.cls)); const oil = /^(oil|tank|oil temperature)$/i.test(raw);
+      const sol = sol0.filter(x => x.tag === tg);
+      const fluid = oil ? 'oil temperature' : sol.length ? `${sol[0].valve.tag} solenoid ${sol[0].side} · ${sheetName(p, sol[0].sheet.id)}` : f.length ? `${f[0].g.name.split(',')[0]} · ${sheetName(p, f[0].sheet.id)}` : el.length ? `${el[0].g.name.split(',')[0]} ${locOf(p, el[0].sheet, el[0].comp.x)}` : '—';
+      const ok = oil || sol.length > 0 || f.length > 0 || el.length > 0;
+      rows.push({ tag: oil ? 'oil' : tg, fluid, elec: `${e.comp.tag} ${ch} (${e.g.name.split(',')[0].replace(/^PLC /, '')}) ${locOf(p, e.sheet, e.comp.x)}`, plc: addr, status: ok ? 'linked' : 'error', note: ok ? (raw !== tg ? raw : '') : `${raw}: no part with this tag`, go: { sheet: e.sheet.id, comp: e.comp.id } }); }); });
   // fluid interface devices still waiting for their electrical side
   const done = new Set(rows.map(r => r.tag));
   fl.forEach((list, tg) => list.forEach(x => { const id = idOf(x.g); if (done.has(tg)) return; if (x.g.cls === 'drive' && id !== 'h_engine' || /pswitch|tempswitch|levelswitch|pe_switch|vacswitch/.test(id) || x.g.cls === 'heater')
@@ -147,7 +163,7 @@ export function machineTags(p: any): TagRow[] {
 export function elecRules(sh: Sheet, p: any): Issue[] {
   const out: Issue[] = []; const m = emodel(p); const { coils, contacts } = xref(p); const sol = valveSolenoids(p), fl = fluidByTag(p);
   const G = new Map(sh.components.map(c => [c.id, geomOf(c.ref)]));
-  sh.components.forEach(c => { const g = G.get(c.id)!; if (g.kind === 'missing') out.push({ level: 'err', text: `${c.tag}: library part not found (${c.ref})`, ids: [c.id] }); else if (g.domain !== 'electrical') out.push({ level: 'warn', text: `${c.tag} is a ${g.domain} part — place it on a hydraulic or pneumatic sheet`, ids: [c.id] }); });
+  sh.components.forEach(c => { const g = G.get(c.id)!; if (g.kind === 'missing') out.push({ level: 'err', text: `${c.tag}: library part not found (${c.ref})`, ids: [c.id] }); else if (g.domain !== 'electrical' && !(sh as any).mixedOf) out.push({ level: 'warn', text: `${c.tag} is a ${g.domain} part — place it on a hydraulic or pneumatic sheet`, ids: [c.id] }); });
   // open wire ends
   const open = sh.pipes.filter(w => !w.a || !w.b); if (open.length) out.push({ level: 'warn', text: `${open.length} wire${open.length > 1 ? 's have' : ' has'} an open end`, ids: open.map(w => w.id) });
   // short circuits: two different named potentials on one net, or a supply's + and − on one net
@@ -173,8 +189,8 @@ export function elecRules(sh: Sheet, p: any): Issue[] {
 }
 
 // ---------- drawing overlay: wire numbers + cross-reference (canvas and every export) ----------
-export function overlaySvg(sh: Sheet, p: any, fonts = { ui: 'IBM Plex Sans, Arial, sans-serif', mono: 'JetBrains Mono, Consolas, monospace' }) {
-  if (!p || !isElec(sh) || !p.circuits?.[sh.id]) return '';
+export function overlaySvg(sh0: Sheet, p: any, fonts = { ui: 'IBM Plex Sans, Arial, sans-serif', mono: 'JetBrains Mono, Consolas, monospace' }) {
+  if (!p || !p.circuits?.[sh0.id]) return ''; const sh = isElec(sh0) ? sh0 : elecView(sh0); if (!sh) return ''; // 0.8: the electric side of a mixed sheet too
   let o = ''; const m = emodel(p); const ink = '#1B2633', soft = '#3A4757', acc = '#0A64C2';
   // wire numbers at the middle of each wire's longest segment
   if (sh.wireNos !== false) sh.pipes.forEach(w => { const nm = m.netName.get(m.wireNet.get(`${sh.id}|${w.id}`) || ''); if (!nm) return; const pts = livePts(sh, w); let best = 0, bl = -1; for (let i = 0; i < pts.length - 1; i++) { const l = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); if (l > bl) { bl = l; best = i; } }
@@ -196,11 +212,20 @@ function bbOf(c: Comp, g: Geom) { const [x0, y0, x1, y1] = g.bb; const pts = [[x
 // ---------- new tags on an electric sheet ----------
 export function newElecTag(p: any, sh: Sheet, g: Geom, taken: Set<string>): { tag: string; values?: Record<string, any>; labelPos?: Comp['labelPos'] } {
   const id = idOf(g);
-  if (isPlc(g)) { const pre = id === 'e_plc_in' ? 'I' : 'Q'; for (let i = 0; i < 4096; i++) { const a = `${pre}${Math.floor(i / 8)}.${i % 8}`; if (!taken.has(a)) return { tag: a }; } }
+  if (isPlc(g)) { const pre = id === 'e_plc_in' ? 'I' : 'Q'; for (let i = 0; i < 4096; i++) { const a = `${pre}${Math.floor(i / 8)}.${i % 8}`; if (!taken.has(a) && !cardAddrs(p).has(a)) return { tag: a }; } }
+  if (CARD_IDS[id]) { const L = elecLetter(g.item); const cn = sh.circuitNo || 1; let n = 1; while (taken.has(`${cn}${L}${n}`)) n++; const a = nextCardAddr(p, CARD_IDS[id]); return { tag: `${cn}${L}${n}`, ...(a ? { values: { addr: a } } : {}) }; }
   if (g.cls === 'earth') return { tag: 'PE', labelPos: 'hidden' };
   if (isLabel(g)) { for (const nm of ['+24V', '0V']) if (!sh.components.some(c => c.tag === nm && isLabel(geomOf(c.ref)))) return { tag: nm }; let n = 1; while (taken.has('W' + n)) n++; return { tag: 'W' + n }; }
   if (id === 'e_terminal') { const strips = elecParts(p).filter(e => idOf(e.g) === 'e_terminal'); const strip = strips.length ? String(strips[strips.length - 1].comp.tag) : 'X1'; const nos = strips.filter(e => e.comp.tag === strip).map(e => +(e.comp.values?.tno || 0)); return { tag: strip, values: { tno: String((nos.length ? Math.max(...nos) : 0) + 1) } }; }
   const L = elecLetter(g.item); const cn = sh.circuitNo || 1; let n = 1; while (taken.has(`${cn}${L}${n}`)) n++; return { tag: `${cn}${L}${n}` };
+}
+// 0.8: PLC card addresses: every channel address in use (cards and single PLC points), and the next free start for a card
+const cardSize = (k: CardKind) => k === 'safety' ? 4 : Math.max(1, CHANNELS[k]);
+export function cardAddrs(p: any): Set<string> { const used = new Set<string>();
+  elecParts(p).forEach(e => { const k = CARD_IDS[idOf(e.g)]; if (!k) return; const st = String(e.comp.values?.addr || ADDR0[k] || ''); if (!st) return; for (let i = 0; i < cardSize(k); i++) used.add(chAddr(st, i)); }); return used; }
+export function nextCardAddr(p: any, k: CardKind): string {
+  const a0 = ADDR0[k]; if (!a0) return ''; const used = cardAddrs(p); elecParts(p).forEach(e => { if (isPlc(e.g)) used.add(String(e.comp.tag || '').toUpperCase()); });
+  const n = cardSize(k); for (let j = 0; j < 1024; j++) { const st = chAddr(a0, j * n); let free = true; for (let i = 0; i < n; i++) if (used.has(chAddr(st, i))) { free = false; break; } if (free) return st; } return a0;
 }
 // renumber in reading order per code letter; contacts follow their coil, linked parts (solenoids, switches, motors) keep their tags
 export function renumberElec(c: Sheet, p: any) {

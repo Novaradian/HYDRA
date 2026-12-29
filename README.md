@@ -63,6 +63,10 @@ Fluid-power symbols follow **ISO 1219**; electrical symbols follow **IEC 60617**
 `HYDRA_<version>_x64-setup.exe` (installer) or `HYDRA-<version>-portable.exe` (no install, run it from any folder).
 The app adds a project folder, autosave, backups and the optional AI connections.
 
+**Android:** from the [latest release](../../releases/latest), download `HYDRA-<version>.apk`, open it on the phone
+and allow the install. **iPhone:** the release has an iOS build too; installing it needs an Apple signature, see
+[mobile/README.md](mobile/README.md).
+
 **In the browser:**
 1. Download `HYDRA-<version>.zip` from the [Releases](../../releases) page and unzip it anywhere.
 2. Double-click **`HYDRA.html`**. It opens in Chrome or Edge. Firefox works, except for direct file saving.
@@ -83,6 +87,11 @@ npm install
 node build.mjs          # → dist/HYDRA/  (HYDRA.html, HYDRA.bat, app/, lib/, tools/, …)
 ```
 `npm run typecheck` runs the TypeScript checker.
+
+### Android and iOS apps (optional)
+`mobile/` wraps the same app for phones with [Capacitor](https://capacitorjs.com), with a phone layout and touch
+controls. On GitHub: open the **Actions** tab, choose **Build HYDRA (Android + iOS)**, then **Run workflow** (it also runs
+when `app/` or `mobile/` changes on `main`). Steps, signing and installing: [mobile/README.md](mobile/README.md).
 
 ### Windows desktop app (optional)
 `desktop/` builds **HYDRA.exe** with [Tauri 2](https://tauri.app): an installer, an MSI and a portable exe.
@@ -108,6 +117,7 @@ python tests/s8a.py      # each suite prints "N / N"
 | `app/assets/` | Fonts, icons, the prebuilt Valve Creator and Symbol Sketcher |
 | `tools-src/` | Sources of the Valve Creator and Symbol Sketcher |
 | `desktop/` | Tauri 2 project for HYDRA.exe |
+| `mobile/` | Capacitor project for the Android and iOS apps; the phone screens are in `app/src/mobile/` |
 | `tests/` | Playwright regression suites |
 | `docs/images/` | Screenshots used in this README |
 

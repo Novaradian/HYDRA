@@ -8,6 +8,8 @@ import * as S from '../store';
 import { t } from '../i18n';
 import { STD } from '../symbols';
 import { STD_VALVES } from '../symbols';
+import { packItems, packs, canChooseOps, opsOf, allowedOps, variantId, baseId } from '../library/packs';
+import { codeOfOp, opOfCode, opLabel, opCat } from '../library/ops';
 import { openTool, valveSvg } from '../tools';
 import { Icon, Btn, Thumb, NumField, TextField, Seg, Empty, Badge, Popover, MenuList, type MenuItem } from '../ui/common';
 import { partSvg, libSvg } from '../ui/panels';
@@ -15,29 +17,40 @@ import { runCmd } from '../commands';
 import { focusPanel } from '../layout';
 import { unitFor, fromBase, toBase } from '../units';
 import { round, clone } from '../util';
-import { geomOf, stdItem, splitRef, NEUTRAL, posLetters, LETTER_NAME, CONN_REF, isConn, isAsm, type Geom } from './geom';
+import { geomOf, simId, stdItem, splitRef, NEUTRAL, posLetters, LETTER_NAME, CONN_REF, isConn, isAsm, type Geom } from './geom';
 import { fieldsFor, defaults, VALVE_PRESETS, type Field } from './fields';
-import { needsNormalise, normalise, ruleCheck, bom, bomGrouped, netsOf, endLabel, pipeLen, LINE, PAPER, SCALES, scaleLabel, TAG_RE, allTags, compPorts, livePts, isInfinite, fitPaper, contentBB, drawArea, shiftSheet, type Sheet, type Comp, type Issue } from './model';
+import { SizingSheet } from './sizing';
+import { enclMembers, needsNormalise, normalise, ruleCheck, bom, bomGrouped, netsOf, endLabel, pipeLen, LINE, PAPER, SCALES, scaleLabel, TAG_RE, allTags, compPorts, livePts, isInfinite, fitPaper, contentBB, drawArea, shiftSheet, type Sheet, type Comp, type Issue } from './model';
 import * as A from './asm';
 import * as Sim from './sim';
+import { nnOf } from '../neural/setup';
+import { domainOf } from '../neural/specs';
+import { ValueHint } from '../neural/ValueHint';
 import { thumbSvg } from './render';
 import { Canvas, MiniMap, type Ctx } from './Canvas';
 import { render } from 'preact';
 import { PanelView } from '../plc/panel/Panel';
 import * as st from './state';
+import * as LT from './linetypes';
 import * as TP from './templates';
 import * as X from './exports';
 import * as E from './elec';
+import * as TL from './taglinks';
+import * as MS from './motorstart';
 import { download } from '../util';
 import * as LC from '../plc/state';
 import { AiPanel, AiLogView } from '../ai/Panel';
 import { aiOn } from '../ai/settings';
 import { pinned as aiPinned, panelOpen as aiOpen } from '../ai/session';
 import { MachineButton, MachineStrip } from '../plc/MachineStrip';
+import { NeuralView } from '../neural/View';
 import { PanelDock, dockVisible } from '../plc/panel/Panel';
+import { ELEC } from '../elec/esim';
+import * as RL from './ruler';
+import { LinkRefSection, RefLinesTab, XrefTab, BlockerProps, xrefCount } from './LinkPanel';
 
 const isFluidSheet = (n: any) => n?.type === 'sheet' && n.sheetType !== 'electric';
-const nameOfTool: Record<string, string> = { select: 'Select', work: 'Working line', pilot: 'Pilot line', drain: 'Drain line', wire: 'Wire', power: 'Power wire', pe: 'PE wire', junction: 'Junction', text: 'Text', enclosure: 'Enclosure' };
+const nameOfTool: Record<string, string> = { select: 'Select', work: 'Working line', pilot: 'Pilot line', drain: 'Drain line', wire: 'Wire', power: 'Power wire', pe: 'PE wire', junction: 'Junction', text: 'Text', enclosure: 'Enclosure', blocker: 'Connector blocker' };
 
 export function HydDesigner({ tab }: { tab: S.Tab }) {
   const p = S.project.value; const n = tab.nodeId ? p?.nodes[tab.nodeId] : null; const sh = n ? p?.circuits[n.id] as Sheet | undefined : undefined;
@@ -76,27 +89,30 @@ function Chooser({ title, elec }: { title: string; elec?: boolean }) {
 export function openSheet(id: string, ctx?: S.Tab['ctx']) { S.openSheetTab(id, ctx); }
 
 // ======================= designer body =======================
+/** 0.8: the sheet the user is going to is part of the running simulation (a circuit sheet of the running machine) */
+function nextInRun() { const tb = S.tabs.peek().find(x => x.id === S.activeTab.peek()); return !!tb?.nodeId && Sim.inRunSheet(tb.nodeId); }
 function DesignerBody({ sh, nodeId, ghost }: { sh: Sheet; nodeId: string; ghost: { host: Sheet; inst: Comp } | null }) {
-  const p = S.project.value!; const simOn = Sim.simView.value?.sheet === sh.id; const elec = E.isElec(sh);
+  const p = S.project.value!; const elec = E.isElec(sh); const simOn = Sim.simView.value?.sheet === sh.id || (!elec && Sim.runPathOf(sh.id) != null); // 0.8: a circuit sheet of the running machine shows its run
   const sheets = Object.values(p.nodes).filter(x => x.type === 'sheet'); const sheetNo = Math.max(1, sheets.findIndex(x => x.id === nodeId) + 1);
   const ctx: Ctx = { sheetNo, sheets: sheets.length, project: p.manifest.name, units: S.prefs.value.unitSystem };
-  const xctx = { ...ctx, fmt: st.fmtQ };
-  const issues = useMemo(() => { const rank = { err: 0, warn: 1, info: 2, ok: 3 } as const; return (elec ? E.elecRules(sh, p) : [...ruleCheck(sh, p), ...A.asmRules(sh, p)]).sort((a, b) => rank[a.level] - rank[b.level]); }, [sh, p.circuits, S.valveSvgs.value]);
+  const xctx0 = { ...ctx, fmt: st.fmtQ };
+  const issues = useMemo(() => { const rank = { err: 0, warn: 1, info: 2, ok: 3 } as const; return (elec ? E.elecRules(sh, p) : [...ruleCheck(sh, p), ...A.asmRules(sh, p), ...(E.hasElecContent(sh) ? E.elecRules(E.elecView(sh)!, p).filter(i => i.level !== 'ok').map(i => ({ ...i, text: 'Electric: ' + i.text })) : [])]).sort((a, b) => rank[a.level] - rank[b.level]); }, [sh, p.circuits, S.valveSvgs.value]);
   // the command layer talks to the visible designer through this API
   useEffect(() => {
-    const cur = () => st.sheetById(sh.id)!; const sel = () => st.selIds(sh.id); const issuesNow = () => E.isElec(cur()) ? E.elecRules(cur(), S.project.value) : [...ruleCheck(cur(), S.project.value), ...A.asmRules(cur(), S.project.value)];
+    const cur = () => st.sheetById(sh.id)!; const sel = () => st.selIds(sh.id); const issuesNow = () => E.isElec(cur()) ? E.elecRules(cur(), S.project.value) : [...ruleCheck(cur(), S.project.value), ...A.asmRules(cur(), S.project.value), ...(E.hasElecContent(cur()) ? E.elecRules(E.elecView(cur())!, S.project.value).filter(i => i.level !== 'ok') : [])];
     const api: st.Api = {
       sheetId: sh.id, hasSel: () => sel().length > 0, canPaste: () => st.hasClip.value,
       selectAll: () => { const c = cur(); st.setSel(sh.id, [...c.components, ...c.pipes, ...c.junctions, ...c.texts, ...c.enclosures].map(x => x.id)); },
       del: () => st.deleteIds(sh.id, sel()), copy: () => st.copyIds(sh.id, sel()), cut: () => { if (st.copyIds(sh.id, sel())) st.deleteIds(sh.id, sel()); }, paste: () => st.paste(sh.id),
-      rotate: () => { if (st.tool.value === 'place' && st.placing.value) { st.placing.value = { ...st.placing.value, rot: (st.placing.value.rot + 90) % 360 }; return; } if (sel().length) st.rotateSel(sh.id, sel()); else S.toast(t('Select parts to rotate'), 'warn'); },
+      rotate: () => { if (st.tool.value === 'place' && st.placing.value && st.lineSnap.value) { st.lineFlip.value = !st.lineFlip.value; return; } if (st.tool.value === 'place' && st.placing.value) { st.placing.value = { ...st.placing.value, rot: (st.placing.value.rot + 90) % 360 }; return; } if (sel().length) st.rotateSel(sh.id, sel()); else S.toast(t('Select parts to rotate'), 'warn'); },
       mirror: () => { if (st.tool.value === 'place' && st.placing.value) { st.placing.value = { ...st.placing.value, mirror: !st.placing.value.mirror }; return; } if (sel().length) st.mirrorSel(sh.id, sel()); else S.toast(t('Select parts to mirror'), 'warn'); },
       group: () => { const c = cur(); const en = c.enclosures.filter(e => sel().includes(e.id)); if (en.length && en.length === sel().length) { st.deleteIds(sh.id, en.map(e => e.id)); S.toast(t('Enclosure removed')); } else st.encloseSel(sh.id, sel()); },
       setTool: (tl: st.Tool) => { if (E.isElec(cur())) tl = (({ work: 'wire', pilot: 'power', drain: 'pe' } as Record<string, st.Tool>)[tl] || tl); st.tool.value = tl; if (tl !== 'place') st.placing.value = null; },
       zoom: (k: 'in' | 'out' | 'fit') => { st.viewReq.value = { n: st.viewReq.value.n + 1, kind: k }; },
+      snapGrid: () => st.snapToGrid(sh.id, sel()), // 0.8: the selection, or everything when nothing is selected
       toggle: (k: 'grid' | 'snap' | 'ortho' | 'ports') => { st.opts.value = { ...st.opts.value, [k]: !st.opts.value[k] }; st.saveOpts(); S.toast(`${k[0].toUpperCase() + k.slice(1)} ${st.opts.value[k] ? t('on') : t('off')}`); },
       ruleCheck: () => { const r = issuesNow(); st.dock.value = { open: true, tab: 'rules' }; const e = r.filter(x => x.level === 'err').length, w = r.filter(x => x.level === 'warn').length; S.toast(e || w ? `${t('Rule check')}: ${e} ${t('errors')}, ${w} ${t('warnings')}` : t('Rule check passed'), e ? 'err' : w ? 'warn' : 'ok'); },
-      exportAs: async (k: string) => { const c = cur(); try { S.busy.value = { label: t('Exporting…') };
+      exportAs: async (k: string, extra?: { frame?: boolean }) => { const c = cur(); const xctx = { ...xctx0, ...(extra || {}) }; try { S.busy.value = { label: t('Exporting…') };
         if (k === 'pdf') await X.exportPdf(c, xctx); else if (k === 'svg') X.exportSvg(c, xctx); else if (k === 'png') await X.exportPng(c, xctx); else if (k === 'dxf') X.exportDxf(c, xctx); else if (k === 'csv') X.exportBomCsv(c, xctx); else if (k === 'xlsx') await X.exportBomXlsx(c, xctx); else if (k === 'netlist') X.exportNetlist(c, S.project.value); else if (k === 'print') X.printSheet(c, xctx);
         else if (k === 'wires' || k === 'terminals' || k === 'plcio' || k === 'tags') { const pr = S.project.value; const txt = k === 'wires' ? E.wireListCsv(pr) : k === 'terminals' ? E.terminalPlanCsv(pr) : k === 'plcio' ? E.plcIoCsv(pr) : E.machineTagsCsv(pr); const nm = { wires: 'wire-list', terminals: 'terminal-plan', plcio: 'plc-io-list', tags: 'machine-tags' }[k]; download(`${(pr?.manifest.name || 'project').replace(/[^\w.-]+/g, '_')}_${nm}.csv`, '\ufeff' + txt.replace(/\n/g, '\r\n'), 'text/csv'); S.toast(t('Exported') + ' ' + nm + '.csv', 'ok'); }
         else if (k === 'links') { const pr = S.project.value; download(`${(pr?.manifest.name || 'project').replace(/[^\w.-]+/g, '_')}_machine-links.json`, JSON.stringify(E.machineLinks(pr), null, 2), 'application/json'); S.toast(t('Machine links exported (for the PLC)'), 'ok'); }
@@ -106,16 +122,21 @@ function DesignerBody({ sh, nodeId, ghost }: { sh: Sheet; nodeId: string; ghost:
       expand: (ids: string[], on: boolean) => A.setExpanded(sh.id, ids, on),
       editInPlace: (instId: string) => { const c = cur().components.find(x => x.id === instId); const ch = c && A.childOf(c); if (!ch) return; if (!S.project.value?.nodes[ch]) { S.toast(t('The assembly sheet is missing'), 'err'); return; } openSheet(ch, { host: sh.id, inst: instId }); },
       openSource: (instId: string) => { const c = cur().components.find(x => x.id === instId); const ch = c && A.childOf(c); if (ch && S.project.value?.nodes[ch]) openSheet(ch); },
-      simRun: () => { if (E.isElec(cur())) { S.toast(t('Electric circuits are drawn, not simulated — simulate the hydraulic sheet'), 'info'); return; } if (Sim.simView.value?.sheet === sh.id) { Sim.simPause(); return; } if (Sim.simView.value) Sim.simStop(); const e = issuesNow().filter(x => x.level === 'err'); if (e.length) S.toast(`${e.length} ${t('rule-check errors — the simulation may not behave as drawn')}`, 'warn'); if (Sim.simStart(sh.id)) { st.tool.value = 'select'; st.placing.value = null; if (S.prefs.value.graphAuto) { if (S.prefs.value.graphPop) { if (!st.popWins.value.graph) st.pops.graph?.(); } else st.dock.value = { open: true, tab: 'sim' }; } } },
+      simRun: () => { if (E.isElec(cur()) && !S.settings.value.elecSolver) { S.toast(t('Electric simulation is off (Settings › Solver & fluid) — simulate the hydraulic sheet'), 'info'); return; }
+        if (E.isElec(cur())) { // electric simulation: run the machine's fluid sheet with it (or the electric sheets alone); you stay here to press the buttons
+          if (Sim.simView.value && Sim.ELECSIM.inRun?.(sh.id)) { Sim.simPause(); return; } if (Sim.simView.value) Sim.simStop();
+          // 0.8: this electric circuit runs on its own; fluid sheets and other electric sheets join only through tags
+          st.dock.value = { open: true, tab: 'sim' }; if (Sim.simStartSheet(sh.id)) { st.tool.value = 'select'; st.placing.value = null; } return; } if (Sim.simView.value && Sim.runPathOf(sh.id) != null) { Sim.simPause(); return; } if (Sim.simView.value) Sim.simStop(); const e = issuesNow().filter(x => x.level === 'err'); if (e.length) S.toast(`${e.length} ${t('rule-check errors — the simulation may not behave as drawn')}`, 'warn'); if (Sim.simStart(sh.id)) { st.tool.value = 'select'; st.placing.value = null; if (S.prefs.value.graphAuto) { if (S.prefs.value.graphPop) { if (!st.popWins.value.graph) st.pops.graph?.(); } else st.dock.value = { open: true, tab: 'sim' }; } } },
       simPause: () => Sim.simPause(), simStop: () => { Sim.simStop(); }, simStep: () => Sim.simStepOnce(), simReset: () => Sim.simReset(),
       placePort: () => startPlace(CONN_REF),
       togglePane: (side: 'left' | 'right') => { st.panes.value = { ...st.panes.value, [side]: !st.panes.value[side] }; st.savePanes(); }
     };
     st.D.value = api; return () => { if (st.D.value === api) st.D.value = null; };
   }, [sh.id]);
-  useEffect(() => () => { if (Sim.simView.value?.sheet === sh.id && !LC.isLinked()) Sim.simStop(); }, [sh.id]); // leaving the sheet stops its simulation (not a running machine: the PLC drives it)
+  useEffect(() => () => { if ((Sim.simView.peek()?.sheet === sh.id || Sim.inRunSheet(sh.id)) && !LC.isLinked() && !Sim.ELECSIM.running() && !nextInRun()) Sim.simStop(); }, [sh.id]); // leaving the sheet stops its simulation (not a running machine: the PLC drives it; 0.8: nor when the sheet opened next is in the run, a circuit sheet of the machine)
   useEffect(() => { if (st.sel.value.sheet !== sh.id) st.setSel(sh.id, []); }, [sh.id]);
   const pn = st.panes.value; const hostName = ghost ? p.nodes[ghost.host.id]?.name || ghost.host.name : ''; LC.tick.value; const dockOn = !elec && dockVisible(sh.id) && !(pn.right && st.rightTab.value === 'panel'); // the side Panel tab already shows it
+  if (st.phone.value) return <div class={'hd phone' + (simOn ? ' simon' : '')}><section class="dcenter"><Canvas sh={sh} ctx={ctx} ghost={ghost} /></section></div>; // the phone shell draws its own bars
   return <div class={'hd' + (simOn ? ' simon' : '')}>
     <AutoHide pinned={st.pins.value.tools} which="tools"><DToolbar sh={sh} issues={issues} /></AutoHide>
     {ghost && <div class="dctxbar"><Icon name="pencil" size={14} /><span>{t('Editing')} <b>{sh.name}</b> {t('in place inside')} <b>{hostName}</b> ({ghost.inst.tag}) · {t('changes apply to every use of this assembly')} ({A.usesOf(p, sh.id).length}×)</span><div class="grow" /><Btn kind="primary" icon="corner-up-left" label={t('Done — back to') + ' ' + hostName} onClick={() => { S.openSheetTab(sh.id, undefined); openSheet(ghost.host.id); }} /></div>}
@@ -152,16 +173,16 @@ function PinBtn({ which }: { which: 'top' | 'tools' }) {
 
 // ======================= toolbar =======================
 function DToolbar({ sh, issues }: { sh: Sheet; issues: Issue[] }) {
-  const tl = st.tool.value; const elec = E.isElec(sh); const o = st.opts.value; const [menu, setMenu] = useState<string | null>(null); const refs = useRef<Record<string, HTMLElement>>({});
+  const tl = st.tool.value; const elec = E.isElec(sh); const mixed = E.hasElecContent(sh); const o = st.opts.value; const [menu, setMenu] = useState<string | null>(null); const refs = useRef<Record<string, HTMLElement>>({});
   const errs = issues.filter(x => x.level === 'err').length, warns = issues.filter(x => x.level === 'warn').length;
   const T = (k: st.Tool, icon: string, key: string) => <Btn kind="tb" label={t(nameOfTool[k])} title={`${t(nameOfTool[k])} (${key})`} pressed={tl === k} onClick={() => st.D.value?.setTool(k)} />;
-  const exportItems: MenuItem[] = [{ header: t('Drawing') }, { label: t('PDF (vector)'), icon: 'file-down', onSelect: () => st.D.value?.exportAs('pdf') }, { label: 'SVG', icon: 'file-code', onSelect: () => st.D.value?.exportAs('svg') }, { label: t('PNG (200 dpi)'), icon: 'file-image', onSelect: () => st.D.value?.exportAs('png') }, { label: t('DXF (R12, mm)'), icon: 'file-down', onSelect: () => st.D.value?.exportAs('dxf') }, 'sep', { header: t('Data') }, { label: t('Parts list — Excel'), icon: 'file-spreadsheet', onSelect: () => st.D.value?.exportAs('xlsx') }, { label: t('Parts list — CSV'), icon: 'sheet', onSelect: () => st.D.value?.exportAs('csv') }, ...(elec ? [{ label: t('Wire list — CSV'), icon: 'sheet', onSelect: () => st.D.value?.exportAs('wires') }, { label: t('Terminal plan — CSV'), icon: 'sheet', onSelect: () => st.D.value?.exportAs('terminals') }, { label: t('PLC I/O list — CSV'), icon: 'sheet', onSelect: () => st.D.value?.exportAs('plcio') }, { label: t('Machine tag table — CSV'), icon: 'sheet', onSelect: () => st.D.value?.exportAs('tags') }, { label: t('Machine links for the PLC (JSON)'), icon: 'network', onSelect: () => st.D.value?.exportAs('links') }] as MenuItem[] : [{ label: t('Simulation netlist (JSON)'), icon: 'network', onSelect: () => st.D.value?.exportAs('netlist') }] as MenuItem[]), 'sep', { label: t('Print…'), icon: 'printer', keys: 'Ctrl+P', onSelect: () => st.D.value?.exportAs('print') }];
+  const exportItems: MenuItem[] = [{ header: t('Drawing') }, { label: t('PDF (vector)'), icon: 'file-down', onSelect: () => st.D.value?.exportAs('pdf') }, { label: 'SVG', icon: 'file-code', onSelect: () => st.D.value?.exportAs('svg') }, { label: t('PNG (200 dpi)'), icon: 'file-image', onSelect: () => st.D.value?.exportAs('png') }, { label: t('DXF (R12, mm)'), icon: 'file-down', onSelect: () => st.D.value?.exportAs('dxf') }, 'sep', { header: t('Data') }, { label: t('Parts list — Excel'), icon: 'file-spreadsheet', onSelect: () => st.D.value?.exportAs('xlsx') }, { label: t('Parts list — CSV'), icon: 'sheet', onSelect: () => st.D.value?.exportAs('csv') }, ...(elec || mixed ? [{ label: t('Wire list — CSV'), icon: 'sheet', onSelect: () => st.D.value?.exportAs('wires') }, { label: t('Terminal plan — CSV'), icon: 'sheet', onSelect: () => st.D.value?.exportAs('terminals') }, { label: t('PLC I/O list — CSV'), icon: 'sheet', onSelect: () => st.D.value?.exportAs('plcio') }, { label: t('Machine tag table — CSV'), icon: 'sheet', onSelect: () => st.D.value?.exportAs('tags') }, { label: t('Machine links for the PLC (JSON)'), icon: 'network', onSelect: () => st.D.value?.exportAs('links') }] as MenuItem[] : [{ label: t('Simulation netlist (JSON)'), icon: 'network', onSelect: () => st.D.value?.exportAs('netlist') }] as MenuItem[]), 'sep', { label: t('Print…'), icon: 'printer', keys: 'Ctrl+P', onSelect: () => st.D.value?.exportAs('print') }];
   const alignItems: MenuItem[] = [['left', 'Align left', 'align-left'], ['hcentre', 'Align centres (vertical line)', 'align-vcentre'], ['right', 'Align right', 'align-right'], ['top', 'Align top', 'align-top'], ['vcentre', 'Align centres (horizontal line)', 'align-hcentre'], ['bottom', 'Align bottom', 'align-bottom'], ['hdist', 'Distribute horizontally', 'dist-h'], ['vdist', 'Distribute vertically', 'dist-v']].map(([k, l, ic]) => ({ label: t(l), icon: ic, onSelect: () => st.alignSel(sh.id, st.selIds(sh.id), k as any) }));
   const hasSel = st.selIds(sh.id).length > 0;
   return <div class="dtoolbar" role="toolbar" aria-label={t('Designer tools')}><div class="dtleft">
     <Btn kind="tb" icon={st.panes.value.left ? 'panel-left-close' : 'panel-left-open'} title={t('Parts panel (Ctrl+[)')} onClick={() => st.D.value?.togglePane('left')} />
     {elec ? <>{T('select', 'mouse-pointer', 'V')}{T('wire', 'route', 'W')}{T('power', 'route', 'P')}{T('pe', 'route', 'D')}{T('junction', 'git-commit-horizontal', 'J')}{T('text', 'type', 'T')}{T('enclosure', 'square-dashed', 'E')}<Btn kind="tb" label={t('Net label')} title={t('Potential / net label — joins wires of the same name, also across sheets')} pressed={tl === 'place' && st.placing.value?.ref === 'std:e_label'} onClick={() => startPlace('std:e_label')} /></>
-    : <>{T('select', 'mouse-pointer', 'V')}{T('work', 'route', 'W')}{T('pilot', 'spline', 'P')}{T('drain', 'corner-down-right', 'D')}{T('junction', 'git-commit-horizontal', 'J')}{T('text', 'type', 'T')}{T('enclosure', 'square-dashed', 'E')}</>}
+    : <>{T('select', 'mouse-pointer', 'V')}{T('work', 'route', 'W')}{T('pilot', 'spline', 'P')}{T('drain', 'corner-down-right', 'D')}{/* 0.8: electric wires beside the fluid circuit, on the same sheet */}<Btn kind="tb" label={t(nameOfTool.wire)} title={t('Electric wire — start it at an electric terminal (clicking a terminal with Select draws a wire too)')} pressed={tl === 'wire' || tl === 'power' || tl === 'pe'} onClick={() => { st.tool.value = 'wire'; st.placing.value = null; }} />{T('junction', 'git-commit-horizontal', 'J')}{T('text', 'type', 'T')}{T('enclosure', 'square-dashed', 'E')}</>}
     {!elec && <Btn kind="tb" label={t('Port X')} title={t('Interface port — connects this sheet to the same tag on another assembly (X)')} pressed={tl === 'place' && st.placing.value?.ref === CONN_REF} onClick={() => startPlace(CONN_REF)} />}
     <span class="tsep" />
     <Btn kind="tb" label={t('Rotate')} title={t('Rotate 90° (R)')} onClick={() => runCmd('edit.rotate')} disabled={!hasSel && tl !== 'place'} />
@@ -171,7 +192,13 @@ function DToolbar({ sh, issues }: { sh: Sheet; issues: Issue[] }) {
     <span class="tsep" />
     <Btn kind="tb" label={t('Grid')} title={t('Grid on / off (G)')} pressed={o.grid} onClick={() => st.D.value?.toggle('grid')} />
     <Btn kind="tb" label={t('Snap')} title={t('Snap to grid and ports (S)')} pressed={o.snap} onClick={() => st.D.value?.toggle('snap')} />
+    <Btn kind="tb" label={t('Snap to grid')} title={t('Snap to nearest grid (Shift+G): moves the selection — or every part when nothing is selected — onto the nearest grid points; lines follow and auto connect joins what lines up')} onClick={() => runCmd('des.snapGrid')} />
     <Btn kind="tb" label={t('Ortho')} title={t('Orthogonal lines (O)')} pressed={o.ortho} onClick={() => st.D.value?.toggle('ortho')} />
+    <Btn kind="tb" label={t('Auto connect')} title={t('Auto connect: a part placed or moved in line with an open port of the same medium is joined by a straight line (Preferences › Designer)')} pressed={RL.dprefs().autoConnect} onClick={() => runCmd('des.autoConnect')} />
+    <Btn kind="tb" label={t('Blockers')} title={t('Show / hide connector blockers — invisible points where auto connect stops (right-click the sheet to add one)')} pressed={!!o.blockers} onClick={() => runCmd('view.blockers')} />
+    <Btn kind="tb" label={t('Ruler')} title={t('Grid ruler with drawing zones at the canvas edges; click it to drop a reference line')} pressed={RL.dprefs().ruler} onClick={() => runCmd('view.ruler')} />
+    <span class="tsep" />
+    <Btn kind="tb" label={t('PLC')} title={t('Open the PLC program (Logic Coder)')} pressed={S.workspace.value === 'plc'} onClick={() => runCmd('ws.plc')} />
     <span class="tsep" />
     <Btn kind="tb" icon="minus" title={t('Zoom out (Ctrl −)')} onClick={() => runCmd('view.zoomOut')} />
     <span ref={el => { if (el) refs.current.zoom = el; }}><button class="btn tb zoompct" onClick={() => setMenu(menu === 'zoom' ? null : 'zoom')} aria-label={t('Zoom level')}>{st.zoomPct.value} %</button></span>
@@ -182,7 +209,7 @@ function DToolbar({ sh, issues }: { sh: Sheet; issues: Issue[] }) {
     {!elec && <Btn kind="tb" icon="activity" title={t('Graph (Simulation tab) on / off')} pressed={(st.dock.value.open && st.dock.value.tab === 'sim') || !!st.popWins.value.graph} onClick={() => { if (st.popWins.value.graph) { st.pops.graph?.(); return; } const d = st.dock.value; st.dock.value = d.open && d.tab === 'sim' ? { ...d, open: false } : { open: true, tab: 'sim' }; st.saveDock(); }} />}
     </div><div class="dtright">
     <Btn kind="tb" icon="shield-check" title={t('Run rule check (F7)')} onClick={() => runCmd('menu.ruleCheck')}><span>{t('Rule check')} · F7</span>{errs ? <b class="dcount err">{errs}</b> : warns ? <b class="dcount warn">{warns}</b> : <b class="dcount ok">✓</b>}</Btn>
-    {!elec && <MachineButton sheet={sh.id} />}{!elec && <SimControls sh={sh} />}
+    {!elec && <MachineButton sheet={sh.id} />}<SimControls sh={sh} elec={elec} />
     <span ref={el => { if (el) refs.current.export = el; }}><Btn kind="tb" label={t('Export') + ' ▾'} onClick={() => setMenu(menu === 'export' ? null : 'export')} /></span>
     <Btn kind="tb" icon={st.panes.value.right ? 'panel-right-close' : 'panel-right-open'} title={t('Properties panel (Ctrl+])')} onClick={() => st.D.value?.togglePane('right')} /></div>
     {menu === 'export' && refs.current.export && <Popover anchor={refs.current.export} placement="bottom-end" onClose={() => setMenu(null)}><MenuList items={exportItems} onDone={() => setMenu(null)} /></Popover>}
@@ -192,8 +219,9 @@ function DToolbar({ sh, issues }: { sh: Sheet; issues: Issue[] }) {
 }
 
 // The Simulate button never moves: it becomes Pause / Resume in place; the other controls open to its left
-function SimControls({ sh }: { sh: Sheet }) {
-  const v = Sim.simView.value; const on = v?.sheet === sh.id;
+function SimControls({ sh, elec }: { sh: Sheet; elec?: boolean }) {
+  // 0.8: electric sheets have the same control; it shows the electric run (which may step a fluid sheet beside it)
+  Sim.simSlow.value; simCtlKey.value; const v = Sim.simView.peek(); const on = elec ? !!v && !!Sim.ELECSIM.inRun?.(sh.id) : !!v && Sim.runPathOf(sh.id) != null; // 0.8: a circuit sheet of the running machine shows the machine's run; 0.8 speed: 20 times a second while running; at once on start / pause / speed
   return <span class={'dsimctl' + (on ? ' on' : '')} role="group" aria-label={t('Simulation')}>
     {on && <span class="dsimx">
       <span class="dsimt mono" aria-live="off">{v!.t.toFixed(2)} s</span>
@@ -202,23 +230,25 @@ function SimControls({ sh }: { sh: Sheet }) {
       <Btn kind="tb" icon="step-forward" title={t('Step 10 ms (while paused)')} onClick={() => st.D.value?.simStep()} disabled={v!.running} />
       <Btn kind="tb" icon="square" label={t('Stop')} title={t('Stop and return to editing (Shift+F5)')} onClick={() => st.D.value?.simStop()} />
     </span>}
-    <Btn kind={on ? 'primary' : 'tb'} class="simbtn" icon={!on || !v!.running ? 'play' : 'pause'} label={!on ? t('Simulate') : v!.running ? t('Pause') : t('Resume')} title={!on ? t('Run the simulation of this sheet, assemblies included (F5)') : t('Pause / resume (F6)')} onClick={() => on ? st.D.value?.simPause() : st.D.value?.simRun()} />
+    <Btn kind={on ? 'primary' : 'tb'} class="simbtn" icon={!on || !v!.running ? 'play' : 'pause'} label={!on ? t('Simulate') : v!.running ? t('Pause') : t('Resume')} title={!on ? (elec ? t('Run the electric circuit, with the hydraulic / pneumatic sheets it drives (F5)') : t('Run the simulation of this sheet, assemblies included (F5)')) : t('Pause / resume (F6)')} onClick={() => on ? st.D.value?.simPause() : st.D.value?.simRun()} />
   </span>;
 }
 
 // ======================= left: Parts / Assemblies / Custom / Sheets =======================
-import { signal } from '@preact/signals';
+import { signal, computed } from '@preact/signals';
+// 0.8 speed: what the simulation controls and docks need of simView besides its clock (start / stop, pause, speed, issues)
+const simCtlKey = computed(() => { const v = Sim.simView.value; return v ? `${v.sheet}|${v.running}|${v.speed}|${v.issues?.length || 0}|${v.warns?.length || 0}` : ''; });
 const leftTab = signal<'parts' | 'asm' | 'custom' | 'tpl' | 'sheets'>('parts');
 const CAT_ORDER = ['Contacts', 'Command devices', 'Coils & loads', 'Timers', 'Sensors', 'PLC I/O', 'Protection & supply', 'Components', 'Directional valves', 'Pressure control', 'Non-return & flow', 'Pumps & motors', 'Cylinders & actuators', 'Conditioning & measurement', 'Lines & connections', 'Supply, air preparation & logic', 'Actuators'];
 function LeftPanel({ sh }: { sh: Sheet }) {
   const lt = leftTab.value;
   return <div class="panel">
-    <div class="dtabs" role="tablist">{(E.isElec(sh) ? [['parts', 'Parts'], ['custom', 'Custom'], ['tpl', 'Templates'], ['sheets', 'Sheets']] as const : [['parts', 'Parts'], ['asm', 'Assemblies'], ['custom', 'Custom'], ['tpl', 'Templates'], ['sheets', 'Sheets']] as const).map(([k, l]) => <button role="tab" aria-selected={lt === k} class={lt === k ? 'on' : ''} onClick={() => leftTab.value = k}>{t(l)}</button>)}
+    <div class="dtabs" role="tablist">{(E.isElec(sh) ? [['parts', 'Library'], ['tpl', 'Templates'], ['sheets', 'Sheets']] as const : [['parts', 'Library'], ['asm', 'Assemblies'], ['tpl', 'Templates'], ['sheets', 'Sheets']] as const).map(([k, l]) => <button role="tab" aria-selected={lt === k || (k === 'parts' && lt === 'custom')} class={lt === k || (k === 'parts' && lt === 'custom') ? 'on' : ''} onClick={() => leftTab.value = k}>{t(l)}</button>)}
       <div class="grow" /><button class="iconbtn" title={t('Hide panel')} aria-label={t('Hide panel')} onClick={() => st.D.value?.togglePane('left')}><Icon name="panel-left-close" size={14} /></button></div>
-    {lt === 'parts' && <PartsTab sh={sh} />}{lt === 'asm' && !E.isElec(sh) && <AsmTab sh={sh} />}{lt === 'custom' && <CustomTab sh={sh} />}{lt === 'tpl' && <TplTab sh={sh} />}{lt === 'sheets' && <SheetsTab sh={sh} />}
+    {(lt === 'parts' || lt === 'custom') && <PartsTab sh={sh} />}{lt === 'asm' && !E.isElec(sh) && <AsmTab sh={sh} />}{lt === 'tpl' && <TplTab sh={sh} />}{lt === 'sheets' && <SheetsTab sh={sh} />}
   </div>;
 }
-function startPlace(ref: string) { st.placing.value = { ref, rot: 0, mirror: false }; st.tool.value = 'place'; S.toast(t('Click on the sheet to place · R rotates · M mirrors · Shift-click places several · Esc cancels')); }
+export function startPlace(ref: string) { st.placing.value = { ref, rot: 0, mirror: false }; st.tool.value = 'place'; if (st.phone.peek()) return; S.toast(t('Click on the sheet to place · R rotates · M mirrors · Shift-click places several · Esc cancels')); }
 function PartTile({ it, refId, svg, sel }: { it: any; refId: string; svg: string; sel: boolean }) {
   return <div class={'part ' + (sel ? 'sel' : '')} role="button" tabIndex={0} draggable aria-label={t('Place') + ' ' + it.name} title={`${it.name}\n${it.standard || ''}\n${t('Click, then click on the sheet — or drag onto the sheet')}`}
     onDragStart={(e: any) => { st.dragPart.ref = refId; e.dataTransfer.setData('application/x-hydra-part', refId); e.dataTransfer.setData('text/plain', it.name); e.dataTransfer.effectAllowed = 'copy'; }}
@@ -226,45 +256,55 @@ function PartTile({ it, refId, svg, sel }: { it: any; refId: string; svg: string
     onClick={() => startPlace(refId)} onKeyDown={(e: any) => e.key === 'Enter' && startPlace(refId)}>
     <Thumb svg={svg} alt="" /><span class="pname">{it.name}</span></div>;
 }
-function PartsTab({ sh }: { sh: Sheet }) {
-  const elec = E.isElec(sh); const home = elec ? 'electrical' : sh.type === 'pneumatic' ? 'pneumatic' : 'hydraulic';
-  const [q, setQ] = useState(''); const [dom, setDom] = useState<string>(home); const [shut, setShut] = useState<Record<string, boolean>>({}); const inp = useRef<HTMLInputElement>(null);
-  useEffect(() => { setDom(home); }, [sh.id]);
-  const valves = useMemo(() => STD_VALVES.map(v => stdItem(v.id)), []);
-  const all = useMemo(() => elec ? STD.filter((x: any) => x.domain === 'electrical') : [...valves, ...STD].filter((x: any) => x.domain !== 'electrical'), [valves, elec]);
-  const fuse = useMemo(() => new Fuse(all, { keys: ['name', 'tags', 'category', 'cls'], threshold: 0.35, ignoreLocation: true }), [all]);
-  const starred = new Set([...S.globalStars.value, ...(S.project.value?.stars || [])].filter(s => s.target_ref.startsWith('std:')).map(s => s.target_ref.slice(4)));
-  let items: any[] = q.trim() ? fuse.search(q.trim()).map(r => r.item) : all;
-  if (dom === 'electrical') items = items.filter(x => x.domain === 'electrical');
-  else if (dom === 'hydraulic') items = items.filter(x => x.domain === 'hydraulic');
-  else if (dom === 'pneumatic') items = items.filter(x => x.domain === 'pneumatic' || (x.domain === 'hydraulic' && NEUTRAL.has(x.cls) && x.category !== 'Lines & connections'));
-  else if (dom === 'recent') { const rec = st.recentParts.value.filter(r => r.startsWith('std:')).map(r => r.slice(4)); items = rec.map(id => all.find((x: any) => x.id === id)).filter(Boolean); }
-  if (elec && dom !== 'recent' && dom !== 'starred') items = items.filter(x => x.domain === 'electrical');
-  else if (dom === 'starred') items = items.filter(x => starred.has(x.id));
-  const cats: Record<string, any[]> = {}; items.forEach(x => (cats[x.category] ||= []).push(x));
-  const keys = Object.keys(cats).sort((a, b) => (CAT_ORDER.indexOf(a) + 1 || 99) - (CAT_ORDER.indexOf(b) + 1 || 99));
-  const pl = st.placing.value?.ref;
-  return <>
-    <div class="ptools"><div class="searchin"><Icon name="search" size={14} /><input ref={inp} value={q} placeholder={elec ? t('contact, coil, sensor, PLC…') : t('valve, cylinder, ISO name…')} aria-label={t('Search parts')} onInput={(e: any) => setQ(e.target.value)} onKeyDown={(e: any) => { if (e.key === 'Enter' && items[0]) startPlace('std:' + items[0].id); }} />{q && <button class="iconbtn" aria-label={t('Clear search')} onClick={() => setQ('')}><Icon name="x" size={13} /></button>}</div></div>
-    <div class="chips" role="group" aria-label={t('Filter')}>{(elec ? [['electrical', 'Electrical'], ['recent', 'Recent'], ['starred', 'Starred']] as const : [['hydraulic', 'Hydraulic'], ['pneumatic', 'Pneumatic'], ['recent', 'Recent'], ['starred', 'Starred']] as const).map(([k, l]) => <button class={'chip ' + (dom === k ? 'on' : '')} aria-pressed={dom === k} onClick={() => setDom(k)}>{t(l)}</button>)}</div>
-    <div class="scroll">{keys.length ? keys.map(c => <div class="cat">
-      <button class="cathead" aria-expanded={!shut[c]} onClick={() => setShut({ ...shut, [c]: !shut[c] })}><Icon name={shut[c] ? 'chevron-right' : 'chevron-down'} size={13} />{t(c)}<small>{cats[c].length}</small></button>
-      {!shut[c] && <div class="pgrid">{cats[c].map(it => <PartTile it={it} refId={'std:' + it.id} svg={partSvg(it)} sel={pl === 'std:' + it.id} />)}</div>}</div>)
-      : <Empty icon={dom === 'recent' ? 'history' : dom === 'starred' ? 'star' : 'search'} title={dom === 'recent' ? t('No recent parts yet') : dom === 'starred' ? t('No starred parts') : t('No parts match')}><p>{dom === 'starred' ? t('Star parts on the Home tab to collect them here.') : dom === 'recent' ? t('Parts you place appear here.') : t('Try another word.')}</p></Empty>}</div>
-    <div class="pfoot muted">{t('click or drag onto the sheet · R rotates while placing')}</div>
-  </>;
+// 0.8: one library panel on every sheet (every sheet takes every part): the Master library with its Hydraulic, Electric and
+// Pneumatic sections, then the Custom library (your Valve Creator valves and Symbol Sketcher parts), then the Imported
+// library (part libraries imported from a zip, e.g. a maker's or an EPLAN export). Search looks through all three.
+type LibEntry = { it: any; ref: string; sec: string; group: string; svg: () => string; std: boolean };
+const libShut = signal<Record<string, boolean>>({}); // the panel's open / closed sections, the same on every sheet
+const SECS: [string, string, string][] = [['M:hydraulic', 'Hydraulic', 'droplets'], ['M:electrical', 'Electric', 'zap'], ['M:pneumatic', 'Pneumatic', 'wind']];
+export function libraryEntries(): LibEntry[] {
+  const builtin = new Set(packs.value.filter(p => p.builtin).map(p => p.manifest.id)); const packName = new Map(packs.value.map(p => [p.manifest.id, p.manifest.name || p.manifest.id]));
+  const valves = STD_VALVES.map(v => stdItem(v.id)); const out: LibEntry[] = [];
+  const std = (it: any, sec: string) => out.push({ it, ref: 'std:' + it.id, sec, group: it.category || 'Parts', svg: () => partSvg(it), std: true });
+  [...valves, ...STD, ...packItems.value.filter((x: any) => builtin.has(x.pack))].forEach((it: any) => {
+    if (it.domain === 'electrical') std(it, 'M:electrical'); else if (it.domain === 'pneumatic') std(it, 'M:pneumatic');
+    else { std(it, 'M:hydraulic'); if (NEUTRAL.has(it.cls) && it.category !== 'Lines & connections') std(it, 'M:pneumatic'); } }); // cylinders, checks, throttles … are the same symbol for air
+  S.customLib.value.forEach(it => out.push({ it: { ...it, standard: it.type === 'valve' ? 'Custom valve · ISO 1219-1' : 'Custom symbol', category: it.folder || (it.type === 'valve' ? 'Valves' : 'Symbols') }, ref: 'lib:' + it.item_id, sec: 'C', group: it.folder || (it.type === 'valve' ? 'Valves' : 'Symbols'), svg: () => libSvg(it), std: false }));
+  packItems.value.filter((x: any) => !builtin.has(x.pack)).forEach((it: any) => out.push({ it, ref: 'std:' + it.id, sec: 'I', group: `${packName.get(it.pack) || it.pack} · ${it.category || 'Parts'}`, svg: () => partSvg(it), std: true }));
+  return out;
 }
-function CustomTab({ sh }: { sh: Sheet }) {
-  const [q, setQ] = useState('');
-  const lib = S.customLib.value.filter(it => E.isElec(sh) ? (it.definition?.domain || it.domain) === 'electrical' : (it.definition?.domain || it.domain) !== 'electrical');
-  const items = q.trim() ? lib.filter(it => (it.name + ' ' + (it.folder || '')).toLowerCase().includes(q.trim().toLowerCase())) : lib;
+export function PartsTab({ sh }: { sh: Sheet }) {
+  const [q, setQ] = useState(''); const [flt, setFlt] = useState<'all' | 'recent' | 'starred'>('all'); const inp = useRef<HTMLInputElement>(null);
+  const all = useMemo(() => libraryEntries(), [packs.value, S.customLib.value, S.stdValveItems.value]);
+  const fuse = useMemo(() => new Fuse(all, { keys: ['it.name', 'it.tags', 'it.category', 'it.cls', 'group'], threshold: 0.35, ignoreLocation: true }), [all]);
+  const starred = new Set([...S.globalStars.value, ...(S.project.value?.stars || [])].map(s => s.target_ref));
+  let items: LibEntry[] = q.trim() ? fuse.search(q.trim()).map(r => r.item) : all;
+  if (flt === 'recent') { const rec = st.recentParts.value; items = rec.map(r => items.find(x => x.ref === r)).filter(Boolean) as LibEntry[]; }
+  else if (flt === 'starred') items = items.filter(x => starred.has(x.ref));
+  const shut = libShut.value; const searching = !!q.trim() || flt !== 'all';
+  const toggle = (k: string, def = false) => { libShut.value = { ...shut, [k]: !(shut[k] ?? def) }; };
+  const isShut = (k: string, def = false) => searching ? false : (shut[k] ?? def);
   const pl = st.placing.value?.ref;
+  const groups = (list: LibEntry[], sec: string) => { const cats: Record<string, LibEntry[]> = {}; list.forEach(x => (cats[x.group] ||= []).push(x));
+    return Object.keys(cats).sort((a, b) => ((CAT_ORDER.indexOf(a) + 1 || 99) - (CAT_ORDER.indexOf(b) + 1 || 99)) || a.localeCompare(b)).map(c => { const k = sec + '|' + c; return <div class="cat">
+      <button class="cathead" aria-expanded={!isShut(k, true)} onClick={() => toggle(k, true)}><Icon name={isShut(k, true) ? 'chevron-right' : 'chevron-down'} size={13} />{t(c)}<small>{cats[c].length}</small></button>
+      {!isShut(k, true) && <div class="pgrid">{cats[c].map(x => <PartTile it={x.it} refId={x.ref} svg={x.svg()} sel={pl === x.ref} />)}</div>}</div>; }); };
+  const secHead = (k: string, label: string, icon: string, n: number, extra?: any) => <div class="libsec"><button class="libhead" data-sec={k} aria-expanded={!isShut(k)} onClick={() => toggle(k)}><Icon name={isShut(k) ? 'chevron-right' : 'chevron-down'} size={13} /><Icon name={icon} size={13} />{t(label)}<small>{n}</small></button>{extra}</div>;
+  const inSec = (k: string) => items.filter(x => x.sec === k);
+  const master = SECS.map(([k]) => inSec(k)); const mN = master.reduce((s, l) => s + l.length, 0); const cust = inSec('C'), imp = inSec('I');
+  const empty = !items.length;
   return <>
-    <div class="ptools"><div class="searchin"><Icon name="search" size={14} /><input value={q} placeholder={t('Search custom parts')} aria-label={t('Search custom parts')} onInput={(e: any) => setQ(e.target.value)} /></div>
-      <Btn kind="tb" icon="git-fork" title={t('New Valve (Valve Creator)')} onClick={() => openTool('valve')} /><Btn kind="tb" icon="pen-tool" title={t('New Symbol (Symbol Sketcher)')} onClick={() => openTool('symbol')} /></div>
-    <div class="scroll">{items.length ? <div class="pgrid">{items.map(it => <PartTile it={{ ...it, standard: it.type === 'valve' ? 'Custom valve · ISO 1219-1' : 'Custom symbol' }} refId={'lib:' + it.item_id} svg={libSvg(it)} sel={pl === 'lib:' + it.item_id} />)}</div>
-      : <Empty icon="package" title={t('No custom parts yet')}><p>{t('Valves from the Valve Creator and symbols from the Symbol Sketcher appear here. Placed custom parts are copied into the project file.')}</p></Empty>}</div>
-    <div class="pfoot muted">{items.length} {t('custom parts')} · {t('copied into the project when placed')}</div>
+    <div class="ptools"><div class="searchin"><Icon name="search" size={14} /><input ref={inp} value={q} placeholder={t('valve, cylinder, contact, coil, PLC…')} aria-label={t('Search parts')} onInput={(e: any) => setQ(e.target.value)} onKeyDown={(e: any) => { if (e.key === 'Enter' && items[0]) startPlace(items[0].ref); }} />{q && <button class="iconbtn" aria-label={t('Clear search')} onClick={() => setQ('')}><Icon name="x" size={13} /></button>}</div></div>
+    <div class="chips" role="group" aria-label={t('Filter')}>{([['all', 'All'], ['recent', 'Recent'], ['starred', 'Starred']] as const).map(([k, l]) => <button class={'chip ' + (flt === k ? 'on' : '')} aria-pressed={flt === k} onClick={() => setFlt(k)}>{t(l)}</button>)}</div>
+    <div class="scroll lib">{empty ? <Empty icon={flt === 'recent' ? 'history' : flt === 'starred' ? 'star' : 'search'} title={flt === 'recent' ? t('No recent parts yet') : flt === 'starred' ? t('No starred parts') : t('No parts match')}><p>{flt === 'starred' ? t('Star parts on the Home tab to collect them here.') : flt === 'recent' ? t('Parts you place appear here.') : t('Try another word.')}</p></Empty> : <>
+      {(!searching || mN > 0) && <div class="libblock" data-lib="master"><div class="libtitle">{t('Master library')}</div>
+        {SECS.map(([k, label, icon], i) => (!searching || master[i].length > 0) && <div data-libsec={k}>{secHead(k, label, icon, master[i].length)}{!isShut(k) && groups(master[i], k)}</div>)}</div>}
+      {(!searching || cust.length > 0) && <div class="libblock" data-lib="custom"><div class="libtitle">{t('Custom library')}<span class="grow" /><Btn kind="tb" icon="git-fork" title={t('New Valve (Valve Creator)')} onClick={() => openTool('valve')} /><Btn kind="tb" icon="pen-tool" title={t('New Symbol (Symbol Sketcher)')} onClick={() => openTool('symbol')} /></div>
+        {secHead('C', 'Your valves and components', 'package', cust.length)}{!isShut('C') && (cust.length ? groups(cust, 'C') : <p class="muted small pad">{t('Valves from the Valve Creator and symbols from the Symbol Sketcher appear here. Placed custom parts are copied into the project file.')}</p>)}</div>}
+      {(!searching || imp.length > 0) && <div class="libblock" data-lib="imported"><div class="libtitle">{t('Imported library')}<span class="grow" /><Btn kind="tb" icon="package" title={t('Part libraries (import / remove library zips)')} onClick={() => S.openModal('packs')} /></div>
+        {secHead('I', 'Imported parts', 'download', imp.length)}{!isShut('I') && (imp.length ? groups(imp, 'I') : <p class="muted small pad">{t('Part libraries you import (a library zip, e.g. from a maker or an EPLAN export) appear here.')}</p>)}</div>}
+    </>}</div>
+    <div class="pfoot muted">{t('click or drag onto the sheet · every sheet takes every part · R rotates while placing')}</div>
   </>;
 }
 // custom templates: saved selections, placed as independent copies
@@ -272,7 +312,7 @@ const tplThumbs = new Map<string, string>();
 function tplThumb(tp: TP.Tpl) { let x = tplThumbs.get(tp.id + tp.updated); if (x == null) { try { const d = tp.data; x = thumbSvg({ id: 'tpl', name: tp.name, type: tp.domain === 'pneumatic' ? 'pneumatic' : tp.domain === 'electrical' ? 'electric' : 'hydraulic', mode: 'infinite', grid: 5, scale: 1, size: 'A3', components: d.comps || [], pipes: d.pipes || [], junctions: d.juncs || [], texts: d.texts || [], enclosures: d.encl || [] } as any, st.fmtQ); } catch { x = ''; } tplThumbs.set(tp.id + tp.updated, x); } return x; }
 function TplTab({ sh }: { sh: Sheet }) {
   const [q, setQ] = useState(''); const elec = E.isElec(sh); const fi = useRef<HTMLInputElement>(null); const nSel = st.selIds(sh.id).length;
-  const all = TP.templates.value.filter(x => (x.domain === 'electrical') === elec);
+  const all = TP.templates.value; void elec; // 0.8: every sheet takes every part, so every template
   const items = q.trim() ? all.filter(x => (x.name + ' ' + x.desc).toLowerCase().includes(q.trim().toLowerCase())) : all;
   return <>
     <div class="ptools"><div class="searchin"><Icon name="search" size={14} /><input value={q} placeholder={t('Search templates')} aria-label={t('Search templates')} onInput={(e: any) => setQ(e.target.value)} /></div>
@@ -360,7 +400,7 @@ function RightPanel({ sh, nodeId }: { sh: Sheet; nodeId: string }) {
   </div>;
 }
 const Sec = ({ n, title }: { n: string; title: string }) => <h4 class="dsec"><span>{n}</span> // {t(title).toUpperCase()}</h4>;
-function Props({ sh }: { sh: Sheet }) {
+export function Props({ sh }: { sh: Sheet }) {
   const ids = st.selIds(sh.id);
   if (!ids.length) return <div class="insp"><Empty icon="mouse-pointer" title={t('Nothing selected')}><p>{t('Click a part, line or junction. Drag a window to select several (right-to-left also catches parts it crosses).')}</p></Empty>
     <div class="kvgrid"><span>{t('Parts')}</span><b>{sh.components.length}</b><span>{t('Lines')}</span><b>{sh.pipes.length}</b><span>{t('Junctions')}</span><b>{sh.junctions.length}</b><span>{t('Nets')}</span><b>{netsOf(sh).length}</b></div>
@@ -372,9 +412,12 @@ function Props({ sh }: { sh: Sheet }) {
   if (k === 'junc') { const j = sh.junctions.find(x => x.id === id)!; const lines = sh.pipes.filter(p => [p.a, p.b].some(e => e && 'j' in e && e.j === id)); return <div class="insp"><h3>{t('Junction')} J{sh.junctions.indexOf(j) + 1}</h3><div class="muted">{t('Connection point (ISO 1219-1: dot where three or more lines join)')}</div><div class="kvgrid"><span>{t('Position')}</span><b>{j.x} · {j.y} mm</b><span>{t('Lines')}</span><b>{lines.length}</b></div><div class="row-end"><Btn kind="danger" icon="trash-2" label={t('Delete')} onClick={() => runCmd('edit.delete')} /></div></div>; }
   if (k === 'text') { const tx = sh.texts.find(x => x.id === id)!; const set = (fn: (q: any) => void, l: string) => S.mutate(l, d => { const q = (d.circuits[sh.id] as Sheet).texts.find(x => x.id === id); if (q) fn(q); });
     return <div class="insp"><h3>{t('Text')}</h3><TextField label={t('Text')} value={tx.s} required onCommit={v => set(q => q.s = v, 'Edit text')} /><NumField label={t('Height')} qty="none" value={tx.h} unit="" units={['']} min={1} max={40} onCommit={v => set(q => q.h = v, 'Text height')} /></div>; }
+  if (k === 'blk') { const b = (sh.blockers || []).find(x => x.id === id)!; return <BlockerProps sh={sh} b={b} />; }
   if (k === 'encl') { const en = sh.enclosures.find(x => x.id === id)!; const set = (fn: (q: any) => void, l: string) => S.mutate(l, d => { const q = (d.circuits[sh.id] as Sheet).enclosures.find(x => x.id === id); if (q) fn(q); });
     return <div class="insp"><h3>{t('Enclosure')}</h3><div class="muted">{t('Assembly boundary — chain line (ISO 1219-2)')}</div><TextField label={t('Label')} value={en.label || ''} placeholder={t('e.g. Power unit, 1Z1')} onCommit={v => set(q => q.label = v, 'Label enclosure')} />
-      <div class="dfgrid"><NumField label={t('Width')} qty="none" value={en.w} unit="" units={['']} min={10} onCommit={v => set(q => q.w = v, 'Resize enclosure')} /><NumField label={t('Height')} qty="none" value={en.h} unit="" units={['']} min={10} onCommit={v => set(q => q.h = v, 'Resize enclosure')} /></div></div>; }
+      <div class="dfgrid"><NumField label={t('Width') + ' (mm)'} qty="none" value={en.w} unit="" units={['']} min={10} onCommit={v => st.resizeEnclosure(sh.id, id, { w: v })} /><NumField label={t('Height') + ' (mm)'} qty="none" value={en.h} unit="" units={['']} min={10} onCommit={v => st.resizeEnclosure(sh.id, id, { h: v })} /></div>
+      {(() => { const m = enclMembers(sh, en); return <div class="kvgrid"><span>{t('Inside')}</span><b>{m.length ? m.map(c => c.tag).join(', ') : '—'}</b></div>; })()}
+      <div class="muted small">{t('Drag the handles on its edges and corners to resize it; the parts inside stay where they are.')}</div></div>; }
   return null;
 }
 function MultiProps({ sh, ids }: { sh: Sheet; ids: string[] }) {
@@ -419,20 +462,25 @@ function CompProps({ sh, c }: { sh: Sheet; c: Comp }) {
     <div class="dfgrid">
       <TextField label={t('Tag')} value={c.tag} required maxLength={12} onCommit={vv => { if (!elecPart && tags.includes(vv) && vv !== c.tag) S.toast(t('Tag already used — the rule check will flag it'), 'warn'); set('Tag', x => { x.tag = vv; }); }} />
       <label class="fld"><span class="lbl">{t('Assembly')}</span><input class="in" readOnly value={node?.parent ? S.project.value?.nodes[node.parent]?.name || '' : ''} /></label>
+      <label class="fld"><span class="lbl">{t('Unique ID')}</span><input class="in mono" readOnly value={c.pid || ''} title={t('Given when the part was placed; never reused in this project')} /></label>
     </div>
     {!elecPart && (dupe || !TAG_RE.test(c.tag)) && <div class="dwarn">{dupe ? t('Tag used more than once in this project') : t('ISO 1219-2 form: circuit number, code letter, number — e.g.') + ` 1${g.letter}1 (${t(LETTER_NAME[g.letter])})`}</div>}
     <TextField label={t('Description')} value={c.desc || ''} placeholder={t('e.g. Clamp cylinder')} onCommit={vv => set('Description', x => { x.desc = vv; })} />
     <label class="fld"><span class="lbl">{t('Tag label')}</span><Seg value={c.labelPos || 'right'} options={[['right', t('Right')], ['left', t('Left')], ['top', t('Top')], ['bottom', t('Bottom')], ['hidden', t('Hidden')]]} onChange={vv => set('Label position', x => { x.labelPos = vv as any; })} /></label>
     <div class="dfgrid"><label class="fld"><span class="lbl">{t('Rotation')}</span><Seg value={String(c.rot || 0)} options={[['0', '0°'], ['90', '90°'], ['180', '180°'], ['270', '270°']]} onChange={vv => set('Rotate', x => { x.rot = +vv; }, true)} /></label>
       <label class="fld"><span class="lbl">{t('Mirror')}</span><Seg value={c.mirror ? 'y' : 'n'} options={[['n', t('Off')], ['y', t('On')]]} onChange={vv => set('Mirror', x => { x.mirror = vv === 'y'; }, true)} /></label></div>
-    {Sim.simView.value?.sheet === sh.id && <LiveBox k={c.id} />}
+    {Sim.simView.value && Sim.runPathOf(sh.id) != null && (MS.isPrimeMover(c) || MS.isElecMotor(c) ? <MotorLive c={c} /> : <LiveBox k={Sim.runPathOf(sh.id) + c.id} />)}
     <Sec n="02" title="Values on this instance" />
     {fields.filter(f => !f.sim).length ? <div class="dfgrid">{fields.filter(f => !f.sim).map(f => <FieldInput f={f} value={v[f.key]} onSet={val => set(t(f.label), x => { x.values = { ...(x.values || {}), [f.key]: val }; })} />)}</div> : <p class="muted">{t('This part has no adjustable values.')}</p>}
     {elecPart && <ElecLink sh={sh} c={c} g={g} />}
-    {fields.some(f => f.sim) && <><Sec n="03" title="Simulation data" /><SimFields fields={fields.filter(f => f.sim)} values={v} onSet={(key, val, label) => set(label, x => { x.values = { ...(x.values || {}), ...(key === 'preset' && VALVE_PRESETS[val] ? VALVE_PRESETS[val] : {}), [key]: val }; })} /></>}
+    {fields.some(f => f.sim) && <><Sec n="03" title="Simulation data" /><SimFields fields={fields.filter(f => f.sim)} values={v} g={g} gref={c.ref} onSet={(key, val, label) => set(label, x => { x.values = { ...(x.values || {}), ...(key === 'preset' && VALVE_PRESETS[val] ? VALVE_PRESETS[val] : {}), [key]: val }; })} /></>}
+    {!elecPart && <SizingSheet sh={sh} c={c} g={g} />}
     {g.cls === 'cylinder' && bore > 0 ? <div class="dnote">{t('Area ratio')} φ {round(bore * bore / Math.max(1e-12, bore * bore - (rod || 0) * (rod || 0)), 4)} : 1 · {t('piston')} {st.fmtQ('area', Math.PI * bore * bore / 4)} · {t('these values feed the simulation')}</div> : fields.length && !elecPart ? <div class="dnote">{t('Pressures, flows and sizes belong to this instance, not to the library part — they feed the simulation.')}</div> : null}
     <Sec n="04" title={elecPart ? 'Terminals & wires' : 'Ports & connections'} />
-    {conns.length ? <div class="dports">{conns.map(({ p, list }) => <div class={'dport ' + (p.domain === 'electrical' && !elecPart ? 'el' : list.length ? '' : 'open')}><b>{p.name}</b><span>{p.domain === 'electrical' && !elecPart ? t('electrical — wired on an electric sheet') : list.length ? '→ ' + list.join('; ') : t('open')}</span></div>)}</div> : <p class="muted">{elecPart ? t('No terminals.') : t('No fluid ports (mechanically coupled part).')}</p>}
+    {conns.length ? <div class="dports">{conns.map(({ p, list }) => <div class={'dport ' + (p.domain === 'electrical' && !elecPart ? 'el' : list.length ? '' : 'open')}><b>{p.name}</b><span>{p.domain === 'electrical' && !elecPart && !list.length ? t('electric terminal — draw a wire from it on this sheet, or link a coil by tag') : list.length ? '→ ' + list.join('; ') : t('open')}</span></div>)}</div> : <p class="muted">{elecPart ? t('No terminals.') : t('No fluid ports (mechanically coupled part).')}</p>}
+    <Sec n="05" title="Link reference" />
+    <LinkRefSection sh={sh} c={c} />
+    {k === 'std' && canChooseOps(g.item) && <OpsPicker sh={sh} c={c} g={g} />}
     {g.valve && <p class="muted small">{t('Valve')} {g.valve.matrix} · {t('positions')} {posLetters(g.valve.boxes.length).join(' · ')} · {t('the definition is stored with the sheet for simulation')}</p>}
     <div class="row-end wrap">
       <Btn icon="replace" label={t('Replace part…')} pressed={repl} onClick={() => setRepl(!repl)} />
@@ -445,9 +493,27 @@ function CompProps({ sh, c }: { sh: Sheet; c: Comp }) {
     {repl && <ReplaceList sh={sh} c={c} g={g} onDone={() => setRepl(false)} />}
   </div>;
 }
-function SimFields({ fields, values, onSet, base }: { fields: Field[]; values: any; onSet: (key: string, val: any, label: string) => void; base?: any }) {
-  return <div class="dsimf"><div class="dfgrid">{fields.filter(f => !f.when || f.when(values)).map(f => <div class={'fwrap' + (base && values[f.key] !== undefined && base[f.key] !== values[f.key] ? ' ov' : '')}><FieldInput f={f} value={values[f.key]} onSet={val => onSet(f.key, val, t(f.label))} />{f.hint && <small class="muted">{t(f.hint)}</small>}</div>)}</div>
+function SimFields({ fields, values, onSet, base, g, gref }: { fields: Field[]; values: any; onSet: (key: string, val: any, label: string) => void; base?: any; g?: any; gref?: string }) {
+  const nnSpecs = nnOf(S.settings.value.solver).specs;
+  // 0.8 Value check note (Dec 28: with Correct value / Was a slip answers that teach it, neural/ValueHint.tsx)
+  const hintOf = (f: Field) => nnSpecs && g && typeof values[f.key] === 'number' && typeof f.def === 'number' ? <ValueHint r={{ qty: String(f.qty), cls: g.cls || '', domain: domainOf(gref || '', g), def: f.def as number, min: (f as any).min, max: (f as any).max }} v={values[f.key]} /> : null;
+  return <div class="dsimf"><div class="dfgrid">{fields.filter(f => !f.when || f.when(values)).map(f => <div class={'fwrap' + (base && values[f.key] !== undefined && base[f.key] !== values[f.key] ? ' ov' : '')}><FieldInput f={f} value={values[f.key]} onSet={val => onSet(f.key, val, t(f.label))} />{f.hint && <small class="muted">{t(f.hint)}</small>}{hintOf(f)}</div>)}</div>
     <p class="muted small">{t('Simulation data belongs to this placed part, never to the library part.')}</p></div>;
+}
+/** 0.8: a motor's Live box: running or stopped, Start / Stop right here (no electric sheet needed) */
+function MotorLive({ c }: { c: Comp }) {
+  Sim.simFrame.value; const m = MS.motorState(c);
+  if (!m) return <div class="dlive muted">{t('This motor turns no pump in this run (join its shaft to a pump, or set the pump\'s "Driven by" to its tag)')}</div>;
+  const go = (on: boolean) => { const msg = MS.motorSet(c, on); if (msg) S.toast(msg, 'info'); };
+  return <div class="dlive"><b>{t('LIVE')}</b><span>{m.stalled ? t('stalled') : m.tripped ? t('tripped') : m.on ? t('running') : t('stopped')}{m.pumps.length ? ' · ' + t('drives') + ' ' + m.pumps.join(', ') : ''}</span><small>{t(m.how)}</small>
+    <div class="row gap" style="gap:6px;margin-top:4px"><Btn kind={m.on ? 'tb' : 'primary'} icon="play" label={t('Start')} onClick={() => go(true)} /><Btn kind="tb" icon="square" label={t('Stop')} onClick={() => go(false)} /></div></div>;
+}
+/** 0.8: the Simulation tab's motors: every prime mover of this run with Start / Stop (a whole machine: on every sheet of the
+ *  machine, with the sheet it is drawn on) */
+function MotorRows({ sh }: { sh: Sheet }) {
+  Sim.simSlow.value; const p = S.project.value; const rows = MS.machineMotors(p); if (!rows.length) return null; const many = new Set(rows.map(m => m.sheet)).size > 1 || rows.some(m => m.sheet !== sh.id);
+  return <div class="drules dmotors">{rows.map(m => <div class={'drule ' + (m.on ? 'ok' : 'info')}><span class={'dot ' + (m.on ? 'ok' : 'info')} /><span><b>{m.tag}</b> {m.label} · {m.stalled ? t('stalled') : m.tripped ? t('tripped') : m.on ? t('running') : t('stopped')}{m.pumps.length ? ' → ' + m.pumps.join(', ') : ''}{many ? <> · <button class="link" title={t('Open the sheet it is drawn on')} onClick={() => { if (m.sheet && m.sheet !== sh.id) openSheet(m.sheet); }}>{t('on')} {m.sheetName}</button></> : null} <small class="muted">{t(m.how)}</small></span>
+    <button class="btn tb" aria-pressed={m.on} onClick={() => { const msg = MS.motorSet(m.c, !m.on); if (msg) S.toast(msg, 'info'); }}>{m.on ? t('Stop') : t('Start')}</button></div>)}</div>;
 }
 function LiveBox({ k }: { k: string }) {
   Sim.simFrame.value; const se = Sim.SIM?.el(k); const r = se?.read?.(Sim.SIM!); if (!se) return <div class="dlive muted">{t('Not simulated')}</div>;
@@ -484,7 +550,7 @@ function InstProps({ sh, c }: { sh: Sheet; c: Comp }) {
   return <div class="insp"><h3 class="dtitle">{c.tag} · {g.name}</h3>
     <div class="muted">{t('Assembly instance')} · {t('source sheet')} “{csh ? p.nodes[ch]?.name || csh.name : t('missing')}” · {t('used')} {uses.length}×</div>
     {g.kind === 'missing' && <p class="note-i bad">{g.name}</p>}
-    {Sim.simView.value?.sheet === sh.id && <div class="dlive"><b>{t('LIVE')}</b><span>{t('Expand the instance to see and switch its valves')}</span></div>}
+    {Sim.simView.value && Sim.runPathOf(sh.id) != null && <div class="dlive"><b>{t('LIVE')}</b><span>{t('Expand the instance to see and switch its valves')}</span></div>}
     <Sec n="01" title="Identity" />
     <div class="dfgrid"><TextField label={t('Instance tag')} value={c.tag} required maxLength={14} onCommit={vv => set('Instance tag', x => { x.tag = vv.trim(); })} />
       <label class="fld"><span class="lbl">{t('Show as')}</span><Seg value={exp ? 'x' : 'b'} options={[['b', t('Block')], ['x', t('Circuit')]]} onChange={vv => A.setExpanded(sh.id, [c.id], vv === 'x')} /></label></div>
@@ -498,12 +564,32 @@ function InstProps({ sh, c }: { sh: Sheet; c: Comp }) {
     <p class="muted small">{t('Set pressures, flows and sizes for this use only. Unchanged values come from the assembly sheet.')}</p>
     {flat && <div class="dovlist">{flat.els.map(e => { const fs = fieldsFor(e.g); if (!fs.length) return null; const mine = ov[e.key] || {}; const n = Object.keys(mine).length; const isOpen = open === e.key;
       return <div class={'dov ' + (isOpen ? 'open' : '')}><button class="dovh" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : e.key)}><Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size={12} /><b>{e.tag}</b><span>{e.g.name}</span>{n > 0 && <Badge kind="info">{n} {t('changed')}</Badge>}</button>
-        {isOpen && <div class="dovb"><SimFields fields={fs} values={{ ...e.values, ...mine }} base={e.values} onSet={(key, val) => { if (key === 'preset' && VALVE_PRESETS[val]) Object.entries(VALVE_PRESETS[val]).forEach(([kk, vv]) => A.setOverride(sh.id, c.id, e.key, kk, vv)); A.setOverride(sh.id, c.id, e.key, key, val); }} />
+        {isOpen && <div class="dovb"><SimFields fields={fs} values={{ ...e.values, ...mine }} base={e.values} g={e.g} gref={(e as any).ref || (e.g as any)?.id || ''} onSet={(key, val) => { if (key === 'preset' && VALVE_PRESETS[val]) Object.entries(VALVE_PRESETS[val]).forEach(([kk, vv]) => A.setOverride(sh.id, c.id, e.key, kk, vv)); A.setOverride(sh.id, c.id, e.key, key, val); }} />
           {n > 0 && <Btn kind="ghost" icon="rotate-ccw" label={t('Back to assembly values')} onClick={() => Object.keys(mine).forEach(kk => A.setOverride(sh.id, c.id, e.key, kk, undefined))} />}</div>}</div>; })}</div>}
     <div class="row-end"><Btn kind="danger" icon="trash-2" label={t('Delete')} onClick={() => runCmd('edit.delete')} /></div></div>;
 }
+// library valves: the operators (actuation) of each side are chosen on the placed part
+function OpsPicker({ sh, c, g }: { sh: Sheet; c: Comp; g: Geom }) {
+  const it: any = g.item; const base = stdItem(baseId(it.id)); const cur = opsOf(it); const codes = allowedOps(base);
+  const opts = (side: 'left' | 'right') => { const have = cur[side].map(codeOfOp); return [...new Set([...codes, ...have])]; };
+  const groups = (list: string[]) => { const m: Record<string, string[]> = {}; list.forEach(cd => (m[opCat(cd)] ||= []).push(cd)); return Object.entries(m); };
+  const apply = (side: 'left' | 'right', i: number, code: string) => {
+    const nx = { left: [...cur.left], right: [...cur.right] }; const op = code ? opOfCode(code) : null;
+    if (op) nx[side][i] = op; else nx[side].splice(i, 1); nx[side] = nx[side].filter(Boolean);
+    if (!nx.left.length && !nx.right.length) return;
+    const ref = 'std:' + variantId(base, nx.left, nx.right); const ng = geomOf(ref); if (ng.kind === 'missing') { S.toast(t('That operator combination cannot be drawn'), 'warn'); return; }
+    const keys = new Set(ng.ports.map(p => p.key));
+    S.mutate('Change operators', d => { const sc = d.circuits[sh.id] as Sheet; const x = sc.components.find(q => q.id === c.id); if (!x) return; x.ref = ref;
+      sc.pipes.forEach(p => { (['a', 'b'] as const).forEach(e => { const en = p[e]; if (en && 'c' in en && en.c === c.id && !keys.has(en.p)) p[e] = null; }); if ([p.a, p.b].some(en => en && 'c' in en && en.c === c.id)) p.pts = livePts(sc, p); }); });
+  };
+  const Side = ({ side, label }: { side: 'left' | 'right'; label: string }) => { const list = opts(side); const sel = cur[side].map(codeOfOp);
+    return <label class="fld"><span class="lbl">{label}</span>{[0, 1].map(i => (i === 0 || sel.length >= 1) && <select class="in" value={sel[i] || ''} onChange={(e: any) => apply(side, i, e.target.value)}>
+      {i > 0 || cur[side === 'left' ? 'right' : 'left'].length ? <option value="">—</option> : null}{groups(list).map(([cat, cs]) => <optgroup label={t(cat)}>{cs.map(cd => <option value={cd}>{t(opLabel(cd))}</option>)}</optgroup>)}</select>)}</label>; };
+  return <><Sec n="·" title="Operators" /><div class="dfgrid"><Side side="left" label={t('Side a (left)')} /><Side side="right" label={t('Side b (right)')} /></div>
+    <p class="muted small">{t('Pick how each side is actuated; the symbol, ports and simulation follow.')}</p></>;
+}
 function ReplaceList({ sh, c, g, onDone }: { sh: Sheet; c: Comp; g: Geom; onDone: () => void }) {
-  const opts = useMemo(() => { const all = [...STD_VALVES.map(v => stdItem(v.id)), ...STD].filter((x: any) => x.domain !== 'electrical'); return all.filter((x: any) => { const gg = geomOf('std:' + x.id); return gg.letter === g.letter && 'std:' + x.id !== c.ref && (gg.domain === g.domain || NEUTRAL.has(gg.cls)); }).slice(0, 60); }, [c.ref]);
+  const opts = useMemo(() => { const all = [...STD_VALVES.map(v => stdItem(v.id)), ...STD, ...packItems.value].filter((x: any) => x.domain !== 'electrical'); return all.filter((x: any) => { const gg = geomOf('std:' + x.id); return gg.letter === g.letter && 'std:' + x.id !== c.ref && (gg.domain === g.domain || NEUTRAL.has(gg.cls)); }).slice(0, 60); }, [c.ref, packs.value]);
   const pick = (ref: string) => {
     const ng = geomOf(ref); const keys = new Set(ng.ports.map(p => p.key));
     S.mutate('Replace part', d => { const sc = d.circuits[sh.id] as Sheet; const x = sc.components.find(q => q.id === c.id); if (!x) return; x.ref = ref; x.values = { ...defaults(ng), ...Object.fromEntries(Object.entries(x.values || {}).filter(([kk]) => fieldsFor(ng).some(f => f.key === kk))) };
@@ -514,7 +600,7 @@ function ReplaceList({ sh, c, g, onDone }: { sh: Sheet; c: Comp; g: Geom; onDone
 }
 // electrical part ↔ the machine: coil ↔ valve solenoid, contact ↔ its coil, switch / motor ↔ fluid device, sensor ↔ cylinder, PLC address ↔ device
 function ElecLink({ sh, c, g }: { sh: Sheet; c: Comp; g: Geom }) {
-  const p = S.project.value!; const id = g.item?.id || ''; const setTag = (tg: string) => st.setComp(sh.id, c.id, 'Link tag', x => { x.tag = tg; });
+  const p = S.project.value!; const id = simId(g); const setTag = (tg: string) => st.setComp(sh.id, c.id, 'Link tag', x => { x.tag = tg; });
   const setVal = (k: string, v: any) => st.setComp(sh.id, c.id, 'Link', x => { x.values = { ...(x.values || {}), [k]: v }; });
   const goto = (tg?: { sheet: string; comp: string }) => { if (!tg) return; openSheet(tg.sheet); setTimeout(() => { st.setSel(tg.sheet, [tg.comp]); st.viewReq.value = { n: st.viewReq.value.n + 1, kind: 'items', ids: [tg.comp] }; }, 80); };
   const lk = E.linkOf(p, { comp: c, g, sheet: sh }); const fl = E.fluidByTag(p);
@@ -526,7 +612,7 @@ function ElecLink({ sh, c, g }: { sh: Sheet; c: Comp; g: Geom }) {
       <p class="muted small">{t('Picking a valve sets the same tag on both: the coil here and “Solenoid a/b tag” on the valve.')}</p></>; }
   else if (E.isRelayContact(g)) { const coils = [...E.xref(p).coils.entries()].map(([tg, l]) => [tg, `${tg} · ${l[0].g.name.split(',')[0]} ${E.locOf(p, l[0].sheet, l[0].comp.x)}`] as [string, string]);
     body = <Pick label={t('Contact of coil')} opts={coils} value={coils.some(x => x[0] === c.tag) ? c.tag : ''} onPick={v => v && setTag(v)} />; }
-  else if (/^e_(pswitch|tswitch|float)$/.test(id)) { const re = id === 'e_pswitch' ? /pswitch|pe_switch|vacswitch/ : id === 'e_tswitch' ? /tempswitch|thermo|tempctrl/ : /levelswitch|level/; const opts: [string, string][] = []; fl.forEach((l, tg) => l.forEach(x => { if (re.test(x.g.item?.id || '')) opts.push([tg, `${tg} · ${x.g.name.split(',')[0]} · ${E.sheetName(p, x.sheet.id)}`]); }));
+  else if (/^e_(pswitch|tswitch|float)$/.test(id)) { const re = id === 'e_pswitch' ? /pswitch|pe_switch|vacswitch/ : id === 'e_tswitch' ? /tempswitch|thermo|tempctrl/ : /levelswitch|level/; const opts: [string, string][] = []; fl.forEach((l, tg) => l.forEach(x => { if (re.test(simId(x.g))) opts.push([tg, `${tg} · ${x.g.name.split(',')[0]} · ${E.sheetName(p, x.sheet.id)}`]); }));
     body = <Pick label={t('Contact of the device')} opts={opts} value={opts.some(o => o[0] === c.tag) ? c.tag : ''} onPick={v => v && setTag(v)} />; }
   else if (g.cls === 'motor' || id === 'e_heater') { const opts: [string, string][] = []; fl.forEach((l, tg) => l.forEach(x => { if (x.g.cls === (id === 'e_heater' ? 'heater' : 'drive')) opts.push([tg, `${tg} · ${x.g.name.split(',')[0]} · ${E.sheetName(p, x.sheet.id)}`]); }));
     body = <Pick label={id === 'e_heater' ? t('Heater on the hydraulic sheet') : t('Drives (prime mover on the hydraulic sheet)')} opts={opts} value={opts.some(o => o[0] === c.tag) ? c.tag : ''} onPick={v => v && setTag(v)} />; }
@@ -545,9 +631,13 @@ function PipeProps({ sh, id }: { sh: Sheet; id: string }) {
   const set = (l: string, fn: (q: any) => void) => S.mutate(l, d => { const q = (d.circuits[sh.id] as Sheet).pipes.find(x => x.id === id); if (q) fn(q); });
   return <div class="insp"><h3>{t(LINE[p.kind].label)}</h3><div class="muted">ISO 1219-1 · {p.kind === 'work' ? t('solid line') : t('dashed line')}</div>
     <label class="fld"><span class="lbl">{t('Line type')}</span><Seg value={p.kind} options={[['work', t('Working')], ['pilot', t('Pilot')], ['drain', t('Drain')]]} onChange={k => set('Line type', q => { q.kind = k; })} /></label>
+    {(() => { const lc = LT.lineColorPrefs(); const auto = LT.autoUse(sh, id); const cur = p.use && lc.uses.some(u => u.id === p.use) ? p.use : ''; const col = LT.lineColor(sh, p, { ...lc, on: true });
+      return <label class="fld"><span class="lbl">{t('Colour as')}{col && <i style={{ display: 'inline-block', width: '16px', height: '3px', background: col, marginLeft: '6px', verticalAlign: 'middle' }} />}</span><select class="in" value={cur} onChange={(e: any) => st.setLineUse(sh.id, [id], e.target.value || undefined)}>
+        <option value="">{t('Automatic')} ({t(LT.useName(auto, lc))})</option>{lc.uses.map(u => <option value={u.id}>{t(u.name)}</option>)}</select>
+        {!lc.on && <small class="muted">{t('Line colours are off. Turn them on in Preferences › Line colours.')}</small>}</label>; })()}
     <div class="dfgrid"><TextField label={t('Nominal size / hose')} value={p.size || ''} placeholder={t('e.g. DN10, 12L tube, 1/2" hose')} onCommit={v => set('Line size', q => { q.size = v; })} />
       <FieldInput f={{ key: 'len', label: 'Real length (simulation)', qty: 'length', def: 0, min: 0 }} value={p.len || 0} onSet={v => set('Line length', q => { q.len = v > 0 ? v : undefined; })} /></div>
-    {Sim.simView.value?.sheet === sh.id && (() => { Sim.simFrame.value; const nn = Sim.SIM?.f.pipeNode.get('|' + id); return nn != null ? <div class="dlive"><b>{t('LIVE')}</b><span>{st.fmtQ('pressure', Sim.SIM!.p[nn])}</span><small>{Sim.SIM!.f.labels[nn].join(', ')}</small></div> : null; })()}
+    {Sim.simView.value && Sim.runPathOf(sh.id) != null && (() => { Sim.simFrame.value; const nn = Sim.SIM?.f.pipeNode.get(Sim.runPathOf(sh.id) + '|' + id); return nn != null ? <div class="dlive"><b>{t('LIVE')}</b><span>{st.fmtQ('pressure', Sim.SIM!.p[nn])}</span><small>{Sim.SIM!.f.labels[nn].join(', ')}</small></div> : null; })()}
     <div class="kvgrid"><span>{t('From')}</span><b>{endLabel(sh, p.a)}</b><span>{t('To')}</span><b>{endLabel(sh, p.b)}</b><span>{t('Net')}</span><b>{net?.id || '—'}</b><span>{t('Drawn length')}</span><b>{Math.round(pipeLen(pts))} mm</b><span>{t('Bends')}</span><b>{Math.max(0, pts.length - 2)}</b></div>
     {(!p.a || !p.b) && <div class="dwarn">{t('Open end — connect it to a port or a junction')}</div>}
     <p class="muted small">{t('Drag a straight segment to move it; the bends follow. Right-click for line type and junctions.')}</p>
@@ -565,7 +655,7 @@ function WireProps({ sh, id }: { sh: Sheet; id: string }) {
     <p class="muted small">{t('Wires with the same net label name (e.g. +24V) are one potential, also across sheets.')}</p>
     <div class="row-end"><Btn kind="danger" icon="trash-2" label={t('Delete')} onClick={() => runCmd('edit.delete')} /></div></div>;
 }
-function SheetProps({ sh, nodeId }: { sh: Sheet; nodeId: string }) {
+export function SheetProps({ sh, nodeId }: { sh: Sheet; nodeId: string }) {
   const set = (l: string, fn: (c: Sheet) => void) => S.mutate(l, d => { const c = d.circuits[sh.id] as Sheet; if (c) fn(c); });
   const tb = sh.title || {}; const m = S.project.value!.manifest;
   const tf = (k: keyof NonNullable<Sheet['title']>, l: string, ph = '') => <TextField label={t(l)} value={(tb as any)[k] || ''} placeholder={ph} onCommit={v => set('Title block', c => { c.title = { ...(c.title || {}), [k]: v }; })} />;
@@ -603,7 +693,7 @@ function setMode(sh: Sheet, nodeId: string, inf: boolean) {
 
 // ======================= bottom dock =======================
 function BottomDock({ sh, issues }: { sh: Sheet; issues: Issue[] }) {
-  const tab = st.dock.value.tab; const deep = sh.components.some(c => isAsm(c.ref)); const rows = deep ? A.bomDeep(sh, S.project.value, st.fmtQ) : bom(sh, st.fmtQ); const nets = useMemo(() => netsOf(sh), [sh]); const simOn = Sim.simView.value?.sheet === sh.id;
+  const tab = st.dock.value.tab; const deep = sh.components.some(c => isAsm(c.ref)); const rows = deep ? A.bomDeep(sh, S.project.value, st.fmtQ) : bom(sh, st.fmtQ); const nets = useMemo(() => netsOf(sh), [sh]); const simOn = !!Sim.simView.value && Sim.runPathOf(sh.id) != null;
   const errs = issues.filter(x => x.level === 'err').length, warns = issues.filter(x => x.level === 'warn').length;
   const setTab = (k: any) => { st.dock.value = { ...st.dock.value, tab: k }; st.saveDock(); };
   const go = (ids?: string[]) => { if (!ids?.length) return; st.setSel(sh.id, ids); st.viewReq.value = { n: st.viewReq.value.n + 1, kind: 'items', ids }; };
@@ -615,16 +705,22 @@ function BottomDock({ sh, issues }: { sh: Sheet; issues: Issue[] }) {
       <button role="tab" aria-selected={tab === 'conn'} class={tab === 'conn' ? 'on' : ''} onClick={() => setTab('conn')}>{t('Connections')} · {sh.pipes.length}</button>
       <button role="tab" aria-selected={tab === 'tags'} class={tab === 'tags' ? 'on' : ''} onClick={() => setTab('tags')}>{t('Tags')}</button>
       <button role="tab" aria-selected={tab === 'sim'} class={tab === 'sim' ? 'on' : ''} onClick={() => setTab('sim')}>{t('Simulation')}{simOn ? ' ●' : ''}</button>
+      <button role="tab" aria-selected={tab === 'ruler'} class={tab === 'ruler' ? 'on' : ''} onClick={() => setTab('ruler')}>{t('Reference lines')} · {RL.rulerOf(S.project.value, sh.id).lines.length}</button>
+      <button role="tab" aria-selected={tab === 'xref'} class={tab === 'xref' ? 'on' : ''} onClick={() => setTab('xref')}>{t('Cross-references')}{(() => { const n = tab === 'xref' ? xrefCount(S.project.value) : 0; return n ? ' · ' + n : ''; })()}</button>
+      <button role="tab" aria-selected={(tab as string) === 'neural'} class={(tab as string) === 'neural' ? 'on' : ''} onClick={() => setTab('neural')} title={t('Watch the neural networks solve and learn live')}>{t('Neural networks')}</button>
       {aiOn.value && <button role="tab" aria-selected={(tab as string) === 'ailog'} class={(tab as string) === 'ailog' ? 'on' : ''} onClick={() => setTab('ailog')}>{t('AI log')}</button>}
       <div class="grow" />
       {tab === 'bom' && <><Btn kind="tb" icon="file-spreadsheet" label="Excel" onClick={() => st.D.value?.exportAs('xlsx')} /><Btn kind="tb" icon="sheet" label="CSV" onClick={() => st.D.value?.exportAs('csv')} /></>}
       {tab === 'conn' && <Btn kind="tb" icon="network" label={t('Netlist JSON')} onClick={() => st.D.value?.exportAs('netlist')} />}
       {tab === 'tags' && <Btn kind="tb" icon="list-ordered" label={t('Renumber')} onClick={() => st.renumberTags(sh.id)} />}
+      {(tab as string) === 'neural' && <Btn kind="tb" icon="maximize-2" label={t('Larger view')} onClick={() => S.openModal('neural')} />}
       {tab === 'sim' && <Btn kind="tb" icon="external-link" label={t('Own window')} title={t('Open the graph in its own window — e.g. on a second screen')} onClick={() => st.pops.graph?.()} />}
       <Btn kind="tb" icon="chevron-down" title={t('Hide panel')} onClick={() => st.D.value?.toggleDock()} />
     </div>
     <div class="dockbody">
       {(tab as string) === 'ailog' && (aiOn.value ? <AiLogView /> : null)}
+      {(tab as string) === 'neural' && <NeuralView compact />}
+      {tab === 'ruler' && <RefLinesTab sh={sh} />}{tab === 'xref' && <XrefTab />}
       {tab === 'rules' && <div class="drules">{issues.map(i => <button class={'drule ' + i.level} onClick={() => go(i.ids)} disabled={!i.ids?.length}><span class={'dot ' + (i.level === 'ok' ? 'ok' : i.level)} /><span>{i.text}</span></button>)}</div>}
       {tab === 'bom' && (rows.length ? <table class="dtable"><thead><tr><th>#</th><th>{t('Tag')}</th><th>{t('Part')}</th><th>{t('Values')}</th><th>{t('Standard')}</th><th>{t('Qty')}</th></tr></thead><tbody>{rows.map(r => <tr onClick={() => go([sh.components.find(c => c.tag === r.tag.split('/')[0])?.id!].filter(Boolean))}><td>{r.item}</td><td><b>{r.tag}</b></td><td>{r.name}</td><td class="mono">{r.values}</td><td>{r.standard}</td><td>{r.qty}</td></tr>)}</tbody></table> : <p class="muted pad">{t('No parts on this sheet yet.')}</p>)}
       {tab === 'conn' && (nets.length ? <table class="dtable"><thead><tr><th>{t('Net')}</th><th>{t('Line type')}</th><th>{t('Joins')}</th><th>{t('Lines')}</th></tr></thead><tbody>{nets.map(n => { const kinds = [...new Set(n.pipes.map(pid => sh.pipes.find(p => p.id === pid)?.kind))]; return <tr onClick={() => go(n.pipes)}><td><b>{n.id}</b></td><td>{kinds.map(k => t(LINE[k!]?.label || '')).join(' + ')}</td><td class="mono">{n.ports.map(q => { const c = sh.components.find(x => x.id === q.c)!; return `${c.tag}.${geomOf(c.ref).ports.find(p => p.key === q.p)?.name ?? q.p}`; }).join(', ') || '—'}</td><td>{n.pipes.length}</td></tr>; })}</tbody></table> : <p class="muted pad">{t('No lines drawn yet. Click a port to start a working line.')}</p>)}
@@ -637,19 +733,19 @@ function BottomDock({ sh, issues }: { sh: Sheet; issues: Issue[] }) {
 
 // electric sheets: rule check, parts list, wires, terminals, PLC I/O and the machine tag table
 function ElecDock({ sh, issues }: { sh: Sheet; issues: Issue[] }) {
-  const p = S.project.value!; const raw = st.dock.value.tab as string; const tab = ['rules', 'bom', 'wires', 'terms', 'plc', 'mtags'].includes(raw) ? raw : 'rules';
+  const p = S.project.value!; const raw = st.dock.value.tab as string; const tab = ['rules', 'bom', 'wires', 'terms', 'plc', 'mtags', 'sim', 'ruler', 'xref'].includes(raw) ? raw : 'rules'; Sim.simSlow.value; const elRun = !!Sim.ELECSIM.inRun?.(sh.id);
   const rows = bom(sh, st.fmtQ); const errs = issues.filter(x => x.level === 'err').length, warns = issues.filter(x => x.level === 'warn').length;
   const setTab = (k: any) => { st.dock.value = { ...st.dock.value, tab: k }; st.saveDock(); };
   const go = (ids?: string[]) => { if (!ids?.length) return; st.setSel(sh.id, ids); st.viewReq.value = { n: st.viewReq.value.n + 1, kind: 'items', ids }; };
   const goAny = (tg?: { sheet: string; comp: string }) => { if (!tg) return; if (tg.sheet === sh.id) { go([tg.comp]); return; } openSheet(tg.sheet); setTimeout(() => { st.setSel(tg.sheet, [tg.comp]); st.viewReq.value = { n: st.viewReq.value.n + 1, kind: 'items', ids: [tg.comp] }; }, 80); };
   const io = useMemo(() => E.plcIo(p), [p.circuits]); const mt = useMemo(() => E.machineTags(p), [p.circuits]);
-  const terms = sh.components.filter(c => geomOf(c.ref).item?.id === 'e_terminal').sort((a, b) => a.tag.localeCompare(b.tag, undefined, { numeric: true }) || (+(a.values?.tno || 0) - +(b.values?.tno || 0)));
+  const terms = sh.components.filter(c => simId(geomOf(c.ref)) === 'e_terminal').sort((a, b) => a.tag.localeCompare(b.tag, undefined, { numeric: true }) || (+(a.values?.tno || 0) - +(b.values?.tno || 0)));
   const Tab = (k: string, l: string) => <button role="tab" aria-selected={tab === k} class={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>;
   const open = mt.filter(r => r.status !== 'linked').length;
   return <div class="ddock">
     <div class="dtabs" role="tablist">
       {Tab('rules', `${t('Rule check')} · ${errs ? `${errs} ${t(errs > 1 ? 'errors' : 'error')}` : warns ? `${warns} ${t(warns > 1 ? 'warnings' : 'warning')}` : t('passed')}`)}
-      {Tab('bom', `${t('Parts list (BOM)')} · ${rows.length}`)}{Tab('wires', `${t('Wires')} · ${sh.pipes.length}`)}{Tab('terms', `${t('Terminals')} · ${terms.length}`)}{Tab('plc', `${t('PLC I/O')} · ${io.length}`)}{Tab('mtags', `${t('Machine tags')}${open ? ' · ' + open + ' ' + t('open') : ''}`)}
+      {Tab('bom', `${t('Parts list (BOM)')} · ${rows.length}`)}{Tab('wires', `${t('Wires')} · ${sh.pipes.length}`)}{Tab('terms', `${t('Terminals')} · ${terms.length}`)}{Tab('plc', `${t('PLC I/O')} · ${io.length}`)}{Tab('mtags', `${t('Machine tags')}${open ? ' · ' + open + ' ' + t('open') : ''}`)}{Tab('sim', `${t('Simulation')}${elRun ? ' ●' : ''}`)}{Tab('ruler', `${t('Reference lines')} · ${RL.rulerOf(p, sh.id).lines.length}`)}{Tab('xref', t('Cross-references'))}
       <div class="grow" />
       {tab === 'bom' && <><Btn kind="tb" icon="file-spreadsheet" label="Excel" onClick={() => st.D.value?.exportAs('xlsx')} /><Btn kind="tb" icon="sheet" label="CSV" onClick={() => st.D.value?.exportAs('csv')} /></>}
       {tab === 'wires' && <Btn kind="tb" icon="sheet" label="CSV" onClick={() => st.D.value?.exportAs('wires')} />}
@@ -664,14 +760,46 @@ function ElecDock({ sh, issues }: { sh: Sheet; issues: Issue[] }) {
       {tab === 'wires' && (sh.pipes.length ? <table class="dtable"><thead><tr><th>{t('Wire no.')}</th><th>{t('From')}</th><th>{t('To')}</th><th>{t('Type')}</th><th>{t('Size')}</th><th>{t('Location')}</th></tr></thead><tbody>{sh.pipes.map(w => <tr onClick={() => go([w.id])}><td><b class="mono">{E.wireNo(p, sh.id, w.id)}</b></td><td class="mono">{endLabel(sh, w.a)}</td><td class="mono">{endLabel(sh, w.b)}</td><td>{t(LINE[w.kind]?.label || '')}</td><td>{w.size || ''}</td><td class="mono">{E.locOf(p, sh, livePts(sh, w)[0][0])}</td></tr>)}</tbody></table> : <p class="muted pad">{t('No wires drawn yet — click a terminal to start a wire.')}</p>)}
       {tab === 'terms' && (terms.length ? <table class="dtable"><thead><tr><th>{t('Strip')}</th><th>{t('Terminal')}</th><th>{t('Wire no.')}</th><th>{t('Location')}</th></tr></thead><tbody>{terms.map(c => <tr onClick={() => go([c.id])}><td><b>{c.tag}</b></td><td class="mono">{c.values?.tno ?? ''}</td><td class="mono">{E.netLabel(p, E.pinNet(p, sh.id, c.id, geomOf(c.ref).ports[0]?.key))}</td><td class="mono">{E.locOf(p, sh, c.x)}</td></tr>)}</tbody></table> : <p class="muted pad">{t('No terminals on this sheet.')}</p>)}
       {tab === 'plc' && (io.length ? <table class="dtable"><thead><tr><th>{t('Address')}</th><th>{t('Direction')}</th><th>{t('Symbol')}</th><th>{t('Wire')}</th><th>{t('Device')}</th><th>{t('Machine function')}</th></tr></thead><tbody>{io.map(r => <tr onClick={() => goAny({ sheet: r.ref.sheet.id, comp: r.ref.comp.id })}><td><b class="mono">{r.addr}</b></td><td>{r.dir === 'in' ? t('Input') : t('Output')}</td><td class="mono">{r.sym}</td><td class="mono">{r.net}</td><td>{r.devices.map(d => d.ref.comp.tag).join(', ') || '—'}</td><td>{r.devices.map(d => d.link?.text).filter(Boolean).join(', ')}</td></tr>)}</tbody></table> : <p class="muted pad">{t('No PLC inputs or outputs yet — place them from Parts › PLC I/O.')}</p>)}
-      {tab === 'mtags' && (mt.length ? <table class="dtable"><thead><tr><th>{t('Tag')}</th><th>{t('Hydraulic / pneumatic')}</th><th>{t('Electrical')}</th><th>{t('PLC')}</th><th>{t('Status')}</th></tr></thead><tbody>{mt.map(r => <tr class={r.status === 'linked' ? '' : 'bad'} onClick={() => goAny(r.go)}><td><b>{r.tag}</b></td><td>{r.fluid}</td><td class="mono">{r.elec || '—'}</td><td class="mono">{r.plc}</td><td>{r.status === 'linked' ? '✓ ' + t('linked') : '⚠ ' + t(r.note)}</td></tr>)}</tbody></table>
-        : <p class="muted pad">{t('No shared tags yet. Give a valve its solenoid tags (Properties › Values on the hydraulic sheet) or place a solenoid coil here and pick its valve.')}</p>)}
+      {tab === 'mtags' && <MachineTagsTable p={p} rows={mt} goAny={goAny} />}
+      {tab === 'sim' && <ElecSimTab goAny={goAny} sheet={sh.id} />}
+      {tab === 'ruler' && <RefLinesTab sh={sh} />}{tab === 'xref' && <XrefTab />}
     </div>
   </div>;
 }
 
-function SimDock({ sh }: { sh: Sheet }) {
-  const v = Sim.simView.value; const on = v?.sheet === sh.id; Sim.simFrame.value; const cv = useRef<HTMLCanvasElement>(null); const [cur, setCur] = useState<{ a: number | null; b: number | null }>({ a: null, b: null });
+// Electric simulation (Settings › Solver & fluid › Electric simulation): operator devices and the electric event log
+function ElecPanel() {
+  const L = ELEC; Sim.simSlow.value; if (!L?.active) return null;
+  const ops = L.b.ops.filter(o => o.kind !== 'sensor'); const tagOf = (part: string) => L.b.compOf.get(part)?.tag || part.replace(/^.*:/, '');
+  const faults = [...L.b.compOf.keys()].map(id => ({ id, s: L.st?.parts?.[id] })).filter(x => x.s && (x.s.blown || x.s.trip || x.s.fault));
+  const ev = L.events.slice(-8).reverse();
+  return <div class="drules elecpanel">
+    <div class="dsimbar"><b>{t('Electric')}</b><span class="muted small">{t('Hold a pushbutton, click a switch to toggle it — or click the part on the electric sheet')}</span></div>
+    <div class="row wrap">{ops.map(o => { const on = L.pressed(o.comp); const mom = o.kind === 'momentary';
+      return <button class={'btn tb' + (on ? ' on' : '')} title={o.label || o.tag} aria-pressed={on}
+        onPointerDown={mom ? (e: any) => { e.preventDefault(); L.operate(o.comp, true); } : undefined} onPointerUp={mom ? () => L.operate(o.comp, false) : undefined} onPointerLeave={mom ? () => { if (L.pressed(o.comp)) L.operate(o.comp, false); } : undefined}
+        onClick={mom ? undefined : () => L.operate(o.comp)}>{o.tag || o.label}{o.kind === 'estop' ? ' (E-stop)' : ''}</button>; })}</div>
+    {faults.map(f => <div class="drule warn now"><span class="dot warn" /><span>{tagOf(f.id)}: {f.s.fault || (f.s.blown ? t('fuse blown') : t('tripped'))}</span><button class="btn tb" onClick={() => L.reset(L.b.compOf.get(f.id)!.comp)}>{t('Reset')}</button></div>)}
+    {ev.map(x => <div class="drule ok"><span class="dot ok" /><span><b>{tagOf(x.part)}</b> {x.text}</span><small class="mono">{x.t.toFixed(3)} s</small></div>)}
+  </div>;
+}
+
+// 0.8: the Simulation tab of an electric sheet: operator devices, faults, event log and every electric part live
+function ElecSimTab({ goAny, sheet }: { goAny: (g?: { sheet: string; comp: string }) => void; sheet?: string }) {
+  const L = ELEC; Sim.simSlow.value; simCtlKey.value; const v = Sim.simView.peek();
+  if (!L?.active || (sheet && L.sheets && !L.sheets.has(sheet))) return <div class="dsimoff"><Icon name="play" size={18} /><div><b>{t('Electric simulation')}</b><p>{t('Press Simulate (F5). Hold a pushbutton with the mouse, click a switch, selector or E-stop to toggle it, click a tripped fuse or breaker to reset it. Wires show their live voltage in colour: red at mains voltage, orange at control voltage, blue at 0 V.')}</p>
+    <p class="muted small">{S.settings.value.elecSolver ? t('This electric circuit runs on its own. Hydraulic and pneumatic sheets, and other electric sheets, join only when they are linked by tags (solenoid, motor, sensor or contact tags).') : t('Electric simulation is off in Settings › Solver & fluid.')}</p></div></div>;
+  const rows = L.liveList(); const warn = L.b.issues.filter(i => i.level === 'warn');
+  return <div class="dsimdock"><div class="dsimlist" style="flex:1">
+    <div class="dsimbar"><span class="mono">{v ? v.t.toFixed(2) + ' s' : ''}</span><span class="muted small">{L.b.net.parts.length} {t('electric parts in the solver')} · {L.b.net.nodes} {t('nets')}</span></div>
+    {warn.map(i => <div class="drule warn"><span class="dot warn" /><span>{i.text}</span></div>)}
+    <ElecPanel />
+    <table class="dtable"><thead><tr><th>{t('Tag')}</th><th>{t('Part')}</th><th>{t('Live')}</th></tr></thead><tbody>{rows.map(r => <tr class={r.r.on ? 'onrow' : ''} onClick={() => goAny({ sheet: r.sheet, comp: r.comp })}><td><b>{r.tag || '—'}</b></td><td>{r.name}</td><td class="mono">{r.r.text}{r.r.detail ? ' · ' + r.r.detail : ''}</td></tr>)}</tbody></table>
+  </div></div>;
+}
+
+export function SimDock({ sh }: { sh: Sheet }) {
+  Sim.simSlow.value; simCtlKey.value; const v = Sim.simView.peek(); const kp = v ? Sim.runPathOf(sh.id) : null; const on = kp != null; const cv = useRef<HTMLCanvasElement>(null); const [cur, setCur] = useState<{ a: number | null; b: number | null }>({ a: null, b: null });
   const geo = useRef({ t0: 0, t1: 1, W: 1 });
   useEffect(() => { const c = cv.current; if (!c || !on) return; const r = c.getBoundingClientRect(); const dpr = devicePixelRatio || 1; c.width = Math.max(10, r.width * dpr); c.height = Math.max(10, r.height * dpr); const g = c.getContext('2d')!; g.scale(dpr, dpr); const W = r.width, H = r.height;
     g.clearRect(0, 0, W, H); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); const T = Sim.traces; if (T.t.length < 2) return; const t0 = Math.max(T.t[0], T.t[T.t.length - 1] - 20), t1 = T.t[T.t.length - 1]; geo.current = { t0, t1, W }; const X = (tt: number) => 8 + (tt - t0) / Math.max(1e-6, t1 - t0) * (W - 16);
@@ -688,24 +816,27 @@ function SimDock({ sh }: { sh: Sheet }) {
   const issues = [...(v!.issues || []).filter(i => i.level !== 'ok'), ...v!.warns.map(w => ({ level: 'warn' as const, text: w }))];
   const at = (tc: number | null, tr: Sim.Trace) => { if (tc == null) return null; const T = Sim.traces.t; let i = T.findIndex(x => x >= tc); if (i < 0) i = T.length - 1; return tr.pts[i]; };
   const pick = (e: MouseEvent) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); const { t0, t1, W } = geo.current; const tt = t0 + (e.clientX - r.left - 8) / Math.max(1, W - 16) * (t1 - t0); setCur(c => e.shiftKey ? { ...c, b: tt } : { ...c, a: tt }); };
-  const go = (k: string) => { if (k.startsWith('|')) { st.setSel(sh.id, [k.slice(1)]); return; } const id = k.split('/')[0]; if (sh.components.some(c => c.id === id)) st.setSel(sh.id, [id]); };
+  const go = (k0: string) => { if (kp && !k0.startsWith(kp)) return; const k = k0.slice((kp || '').length); if (k.startsWith('|')) { st.setSel(sh.id, [k.slice(1)]); return; } const id = k.split('/')[0]; if (sh.components.some(c => c.id === id)) st.setSel(sh.id, [id]); };
   const keep = () => { const n = Sim.liveChanged.size; if (!n) return; const lockMsg = S.editLock.value; S.editLock.value = null;
     try { Sim.liveChanged.forEach((m, key) => { const se: any = Sim.SIM?.el(key); if (!se?.el) return; const vals: Record<string, any> = {};
       Object.entries(m).forEach(([k, val]) => { if (k === 'open') vals.open = val * 100; else if (k === 'disp') vals.disp = val * 100; else if (k === 'set') vals.set = val; else if (k === 'n') vals.n = val; else if (k === 'load') { if (String(se.el.values.lmode || 'Constant') === 'Constant') vals.fext = val; } });
-      const parts = key.split('/'); if (parts.length === 1) st.setComp(sh.id, key, 'Keep live settings', x => { x.values = { ...(x.values || {}), ...vals }; });
-      else { const inst = parts[0]; const rel = parts.slice(1).join('/'); Object.entries(vals).forEach(([k, val]) => A.setOverride(sh.id, inst, rel, k, val)); } }); }
+      // 0.8: the run's own sheet keeps them (a whole machine: as values of the instance on the machine sheet), whichever sheet shows this tab
+      const root = v!.sheet; const parts = key.split('/'); if (parts.length === 1) st.setComp(root, key, 'Keep live settings', x => { x.values = { ...(x.values || {}), ...vals }; });
+      else { const inst = parts[0]; const rel = parts.slice(1).join('/'); Object.entries(vals).forEach(([k, val]) => A.setOverride(root, inst, rel, k, val)); } }); }
     finally { S.editLock.value = lockMsg; } Sim.liveChanged.clear(); S.toast(`${t('Kept the live settings of')} ${n} ${t('part(s)')}`, 'ok'); };
   const al = [...Sim.alertLog.entries()];
   return <div class="dsimdock">
     <div class="dsimlist">
       <div class="dsimbar"><span class="mono">{t('Oil')} {S2.thermal.T.toFixed(1)} °C · ν {S2.nu().toFixed(1)} cSt</span><div class="grow" />{Sim.liveChanged.size > 0 && <Btn kind="tb" icon="sim-check" label={t('Keep these settings') + ` (${Sim.liveChanged.size})`} title={t('Write the values set while running back to the parts')} onClick={keep} />}</div>
       {al.length > 0 && <div class="drules">{al.slice(-8).map(([k, a]) => <div class={'drule warn ' + (S2.alerts.has(k) ? 'now' : '')} role="button" tabIndex={0} onClick={() => go(k)}><span class="dot warn" /><span>{a.text}</span><small class="mono">{a.t.toFixed(2)} s{S2.alerts.has(k) ? ' · ' + t('now') : ''}</small></div>)}</div>}
+      <MotorRows sh={sh} />
       {issues.length > 0 && <div class="drules">{issues.slice(0, 6).map(i => <div class={'drule ' + i.level}><span class={'dot ' + i.level} /><span>{i.text}</span></div>)}</div>}
+      {ELEC?.active && <ElecPanel />}
       <table class="dtable"><thead><tr><th>{t('Tag')}</th><th>{t('Part')}</th><th>{t('Live')}</th></tr></thead><tbody>{els.map(e => { const r = e.read!(S2); return <tr class={(r.on ? 'onrow' : '') + (S2.alerts.has(e.key) ? ' alrow' : '')} onClick={() => go(e.key)}><td><b>{e.tag}</b></td><td>{e.el?.g.name || e.kind}</td><td class="mono">{r.text}{r.detail ? ' · ' + r.detail : ''}</td></tr>; })}</tbody></table></div>
     <div class="dsimplot">
       <div class="dsimleg">{Sim.traces.list.map(tr => { const a = at(cur.a, tr), b = at(cur.b, tr); return <span><i style={{ background: tr.color }} />{tr.label} ({tr.unit}){a != null && isFinite(a) ? <b class="mono"> A {a.toPrecision(4)}</b> : null}{b != null && isFinite(b) ? <b class="mono"> B {b.toPrecision(4)}</b> : null}<button class="x" aria-label={t('Remove from plot')} onClick={() => Sim.removeTrace(tr.key)}>×</button></span>; })}
         <div class="grow" />{cur.a != null && cur.b != null && <span class="mono">Δt {Math.abs(cur.b - cur.a).toFixed(3)} s</span>}
-        <Btn kind="tb" icon="sim-download" label="CSV" title={t('Export the plotted signals')} onClick={() => { const blob = new Blob([Sim.tracesCsv()], { type: 'text/csv' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (sh.name || 'simulation') + ' — signals.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }} /></div>
+        <Btn kind="tb" icon="sim-download" label="CSV" title={t('Export the plotted signals')} onClick={() => { const blob = new Blob([Sim.tracesCsv()], { type: 'text/csv' }); if ((window as any).HYDRA_NATIVE) { download((sh.name || 'simulation') + ' — signals.csv', blob); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (sh.name || 'simulation') + ' — signals.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }} /></div>
       <canvas ref={cv} onClick={pick as any} title={t('Click: cursor A · Shift+click: cursor B')} />
       <small class="muted">{t('Right-click a line or part on the sheet to plot it (up to 8) · click the plot for cursor A, Shift+click for B')}</small></div>
   </div>;
@@ -715,4 +846,34 @@ function SimDock({ sh }: { sh: Sheet }) {
 export function DesignerStatus() {
   const d = st.D.value; const sh = d ? st.sheetById(d.sheetId) : null; if (!sh) return null; const o = st.opts.value;
   return <span class="dstatus">{t('SHEET')} {sh.name} · {sh.size} · {scaleLabel(sh.scale || 1)} · {t('GRID')} {sh.grid || 5} mm · {t('SNAP')} {o.snap ? t('on') : t('off')}{o.ortho ? ' · ORTHO' : ''} · {sh.components.length} {t('parts')} · {sh.pipes.length} {t('lines')}</span>;
+}
+
+/** Machine tags: one tag joins the fluid part, its electrical part and its PLC address. + adds the missing electrical
+ *  side (rung on a "Tag links" sheet, next free PLC address), − takes it off, the pencil renames the tag everywhere. */
+export function MachineTagsTable({ p, rows, goAny }: { p: any; rows: E.TagRow[]; goAny: (g?: { sheet: string; comp: string }) => void }) {
+  const ro = S.readOnly.value; const cyls = useMemo(() => TL.cylinders(p), [p.circuits]);
+  const [cyl, setCyl] = useState(''); const [end, setEnd] = useState<'+' | '-'>('+');
+  const info = useMemo(() => rows.map(r => ({ add: TL.planAdd(p, r.tag), rem: TL.planRemove(p, r.tag), progs: TL.programsUsing(p, r.tag) })), [p.circuits, p.programs, rows]);
+  const stop = (e: Event) => { e.stopPropagation(); };
+  const add = (i: number, e: Event) => { stop(e); const pl = info[i].add; if (pl.ok) { const sh = TL.applyAdd(pl); if (sh) S.toast(pl.text + ' — on ' + (S.project.peek()?.nodes[sh]?.name || 'the Tag links sheet'), 'ok'); } };
+  const rem = async (i: number, e: Event) => { stop(e); const pl = info[i].rem; if (!pl.ok) { S.toast(pl.text, 'warn'); return; }
+    const pg = info[i].progs; const v = await S.confirmDlg(t('Remove link') + ' ' + rows[i].tag, pl.text + (pg.length ? `\n\n${t('Used in')}: ${pg.join(', ')}. ${t('Blocks programs move to the part\'s own signal where there is one; check them in the Rule check.')}` : ''), [{ label: t('Cancel'), value: '' }, { label: t('Remove'), value: 'y', danger: true }]);
+    if (v === 'y') TL.applyRemove(pl); };
+  const ren = async (i: number, e: Event) => { stop(e); const from = rows[i].tag; const to = await S.promptDlg(t('Rename tag'), `${t('New tag for')} ${from} (${t('every sheet and Structured Text code change with it')})`, from); if (to == null) return; TL.applyRename(p, from, to); };
+  const sensor = () => { const c = cyl || cyls[0]; if (!c) return; const pl = TL.planSensor(p, c, end); if (!pl.ok) { S.toast(pl.text, 'warn'); return; } TL.applyAdd(pl); };
+  return <div class="mtags">
+    {!ro && cyls.length > 0 && <div class="row gap pad" style="align-items:center;gap:6px;padding:4px 8px">
+      <span class="muted">{t('Position sensor')}:</span>
+      <select aria-label={t('Cylinder')} value={cyl || cyls[0]} onChange={(e: any) => setCyl(e.currentTarget.value)}>{cyls.map(c => <option value={c}>{c}</option>)}</select>
+      <select aria-label={t('End')} value={end} onChange={(e: any) => setEnd(e.currentTarget.value)}><option value="+">{t('extended (+)')}</option><option value="-">{t('retracted (−)')}</option></select>
+      <Btn kind="tb" icon="plus" label={t('Add sensor')} onClick={sensor} />
+    </div>}
+    {rows.length ? <table class="dtable"><thead><tr><th style="width:64px">{t('Link')}</th><th>{t('Tag')}</th><th>{t('Hydraulic / pneumatic')}</th><th>{t('Electrical')}</th><th>{t('PLC')}</th><th>{t('Program')}</th><th>{t('Status')}</th></tr></thead><tbody>{rows.map((r, i) => <tr class={r.status === 'linked' ? '' : 'bad'} onClick={() => goAny(r.go)}>
+      <td class="nowrap" onClick={stop}>{!ro && <>
+        <button class="mini" title={info[i].add.text} aria-label={t('Add link') + ' ' + r.tag} disabled={!info[i].add.ok} onClick={(e: any) => add(i, e)}>+</button>
+        <button class="mini" title={info[i].rem.text} aria-label={t('Remove link') + ' ' + r.tag} disabled={!info[i].rem.ok} onClick={(e: any) => rem(i, e)}>−</button>
+        <button class="mini" title={t('Rename tag')} aria-label={t('Rename tag') + ' ' + r.tag} onClick={(e: any) => ren(i, e)}>✎</button></>}</td>
+      <td><b>{r.tag}</b></td><td>{r.fluid}</td><td class="mono">{r.elec || '—'}</td><td class="mono">{r.plc}</td><td>{info[i].progs.join(', ') || '—'}</td><td>{r.status === 'linked' ? '✓ ' + t('linked') : '⚠ ' + t(r.note)}</td></tr>)}</tbody></table>
+      : <p class="muted pad">{t('No shared tags yet. Give a valve its solenoid tags (Properties › Values on the hydraulic sheet) or place a solenoid coil here and pick its valve.')}</p>}
+  </div>;
 }

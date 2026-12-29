@@ -3,6 +3,9 @@ import { useEffect, useRef } from 'preact/hooks';
 import { effect } from '@preact/signals';
 import * as S from './store';
 import { openDB } from './db';
+import './engine/coresim'; // registers hydra-core as a simulation engine (Settings › Solver & fluid › Engine)
+import './elec/esim'; // registers the electric simulation (Settings › Solver & fluid › Electric simulation)
+import { initPacks } from './library/packs';
 import * as cmds from './commands';
 import { setCmds } from './actions';
 import { mountDock } from './layout';
@@ -13,15 +16,16 @@ import { AutoHide } from './designer/Designer';
 import { pins } from './designer/state';
 import { ContextMenuHost, Toasts } from './ui/common';
 import { startValveRenderer, closeToolWindows } from './tools';
-import { refreshRecents, startAutosave, checkRecovery, loadDirHandle } from './project';
+import { refreshRecents, startAutosave, loadDirHandle } from './project';
 import { setLanguage } from './i18n';
 import { initLauncher } from './launcher';
 import { applyTheme } from './theme';
 import { AiHost } from './ai/Panel';
 import { loadAiSettings } from './ai/settings';
 import { startMcpBridge } from './ai/mcp';
-import { registerDesktopProviders } from './ai/providers';
-import { isDesktop } from './ai/settings';
+import { registerDesktopProviders, registerPhoneProviders } from './ai/providers';
+import { isDesktop, isPhone } from './ai/settings';
+import { PhoneApp, wantPhone } from './mobile/Phone';
 setCmds(cmds);
 
 const PANELS = { history: HistoryPanel, components: ComponentsPanel, custom: CustomPanel, circuits: CircuitsPanel, samples: SamplesPanel, launch: LaunchPanel, starred: StarredPanel, inspector: InspectorPanel };
@@ -57,14 +61,15 @@ async function boot() {
   await initLauncher(); // HYDRA.bat: project folder + install-as-app; opened as a file this does nothing
   await openDB();
   await S.loadProfile();
+  await initPacks(); // part libraries imported earlier (the built-in hydraulic library is always there)
   await loadAiSettings(); // AI features stay off unless the user turned them on
   startMcpBridge(); // HYDRA.exe only: opens the 127.0.0.1 listener while AI + MCP (or the CLI bridge) are on
-  if (isDesktop()) registerDesktopProviders();
+  if (isDesktop()) registerDesktopProviders(); else if (isPhone()) registerPhoneProviders();
   await loadDirHandle();
   await (await import('./designer/state')).loadPins();
   setLanguage(S.prefs.value.language);
   effect(applyAppearance);
-  render(<App />, document.getElementById('app')!);
+  render(wantPhone() ? <PhoneApp /> : <App />, document.getElementById('app')!); // phone app and small touch screens: phone UI v2
   cmds.bindKeys();
   startValveRenderer();
   await refreshRecents();
@@ -75,7 +80,7 @@ async function boot() {
   // a designer tab belongs to one project: showing it makes that project the active document
   effect(() => { const id = S.activeTab.value; const tb = S.tabs.peek().find(t => t.id === id); if (tb?.docKey && tb.docKey !== S.activeDoc.peek()) S.switchDoc(tb.docKey); });
   window.addEventListener('pagehide', () => closeToolWindows()); // pagehide: 'unload' is blocked on http (HYDRA.bat)
-  setTimeout(checkRecovery, 400);
+  // 0.8: no 'Recover unsaved work?' box at startup; recovery copies stay and are opened from File › Recover Unsaved Work
   import('./launcher').then(async L => { const f = await L.startupFile(); if (f) (await import('./project')).openBlob(f.blob, f.name, null); }); // HYDRA.exe opened with a .hydra file
   (window as any).HYDRA = { S, cmds, launcher: await import('./launcher'), theme: await import('./theme'), machines: await import('./machines/index'), plc: { state: await import('./plc/state'), compile: await import('./plc/compile'), signals: await import('./plc/signals'), blocks: await import('./plc/blocks'), runtime: await import('./plc/runtime'), link: await import('./plc/link'), panel: await import('./plc/panel/Panel'), pmodel: await import('./plc/panel/model'), prt: await import('./plc/panel/rt'), lc: await import('./plc/LogicCoder') }, Pj: await import('./project'), version: S.APP_VERSION, actions: await import('./actions'), symbols: await import('./symbols'), designer: { st: await import('./designer/state'), model: await import('./designer/model'), elec: await import('./designer/elec'), render: await import('./designer/render'), geom: await import('./designer/geom'), exports: await import('./designer/exports'), sim: await import('./designer/sim'), asm: await import('./designer/asm'), canvas: await import('./designer/Canvas'), tpl: await import('./designer/templates') }, ai: await import('./ai/api') };
 }

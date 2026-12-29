@@ -1,0 +1,13 @@
+{
+  "appId": "io.github.novaradian.hydra",
+  "appName": "HYDRA",
+  "webDir": "www",
+  "server": { "androidScheme": "https" },
+  "android": { "allowMixedContent": false, "captureInput": true, "webContentsDebuggingEnabled": false },
+  "ios": { "contentInset": "never", "scrollEnabled": false, "limitsNavigationsToAppBoundDomains": false },
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#1B2633", "showSpinner": false, "androidScaleType": "CENTER_INSIDE" },
+    "StatusBar": { "style": "DARK", "backgroundColor": "#0E1A2B", "overlaysWebView": false },
+    "CapacitorHttp": { "enabled": false }
+  }
+}

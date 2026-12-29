@@ -1,0 +1,156 @@
+{
+ "note": "Recorded 2026-12-28 from the sim-0.8 build (before the classic solver was removed): what each Simulate press runs and shows. tests/sim08/standalone.ts compares every run with these rows.",
+ "rows": [
+  {
+   "label": "A electric-only project (0 fluid sheets): Simulate on its electric sheet, press Start",
+   "pressed": "Control circuit",
+   "started": true,
+   "t": 3.6,
+   "fluidRan": "none",
+   "elecRan": [
+    "Control circuit"
+   ],
+   "pmaxBar": 0,
+   "pump": "",
+   "elecParts": [
+    "1K1 ON",
+    "1M1 run 100 %"
+   ],
+   "notes": [],
+   "toasts": [],
+   "err": ""
+  },
+  {
+   "label": "B1 unlinked hydraulic + electric: Simulate on the hydraulic sheet",
+   "pressed": "Air circuit",
+   "started": true,
+   "t": 3.3,
+   "fluidRan": "Air circuit",
+   "elecRan": [],
+   "pmaxBar": 7.7,
+   "pump": "off (cut-out) \u00b7 7.70 bar \u00b7 0 Nl/min",
+   "elecParts": [],
+   "notes": [],
+   "toasts": [],
+   "err": ""
+  },
+  {
+   "label": "B2 unlinked hydraulic + electric: Simulate on the electric sheet",
+   "pressed": "Interlock circuit",
+   "started": true,
+   "t": 3.3,
+   "fluidRan": "none",
+   "elecRan": [
+    "Interlock circuit"
+   ],
+   "pmaxBar": 0,
+   "pump": "",
+   "elecParts": [
+    "1K1 off",
+    "1K2 off"
+   ],
+   "notes": [],
+   "toasts": [],
+   "err": ""
+  },
+  {
+   "label": "C1 tag-linked: Simulate on the hydraulic sheet",
+   "pressed": "Power unit + actuator",
+   "started": true,
+   "t": 3.3,
+   "fluidRan": "Power unit + actuator",
+   "elecRan": [
+    "Valve solenoids"
+   ],
+   "pmaxBar": 0,
+   "pump": "0.0 L/min \u00b7 0.00 bar \u00b7 motor off",
+   "elecParts": [
+    "1K1 off",
+    "1M1 stopped"
+   ],
+   "notes": [],
+   "toasts": [],
+   "err": ""
+  },
+  {
+   "label": "C2 tag-linked: Simulate on the electric sheet, press Pump start",
+   "pressed": "Valve solenoids",
+   "started": true,
+   "t": 3.6,
+   "fluidRan": "Power unit + actuator",
+   "elecRan": [
+    "Valve solenoids"
+   ],
+   "pmaxBar": 0,
+   "pump": "0.0 L/min \u00b7 0.00 bar \u00b7 motor off",
+   "elecParts": [
+    "1K1 ON",
+    "1M1 run 100 %"
+   ],
+   "notes": [],
+   "toasts": [],
+   "err": ""
+  },
+  {
+   "label": "D1 press: Simulate on \"2 Press cylinder\" (no pump on it)",
+   "pressed": "2 Press cylinder",
+   "started": true,
+   "t": 3.3,
+   "fluidRan": "2 Press cylinder",
+   "elecRan": [
+    "E4 PLC outputs",
+    "E1 Power",
+    "E2 PLC inputs 1"
+   ],
+   "pmaxBar": 28.4,
+   "pump": "",
+   "elecParts": [
+    "0K1 off",
+    "0M1 stopped"
+   ],
+   "notes": [
+    "2 Press cylinder has no pump or power unit of its own, so nothing is supplied when it runs alone. It is joined to its power unit on 0 Machine: press Simulate there to run them together."
+   ],
+   "toasts": [],
+   "err": ""
+  },
+  {
+   "label": "D2 press: Simulate on \"0 Machine\"",
+   "pressed": "0 Machine",
+   "started": true,
+   "t": 3.3,
+   "fluidRan": "0 Machine",
+   "elecRan": [
+    "E4 PLC outputs",
+    "E1 Power",
+    "E3 PLC inputs 2",
+    "E2 PLC inputs 1"
+   ],
+   "pmaxBar": 28.4,
+   "pump": "0.0 L/min \u00b7 0.00 bar \u00b7 motor off",
+   "elecParts": [
+    "0K1 off",
+    "0M1 stopped"
+   ],
+   "notes": [],
+   "toasts": [],
+   "err": ""
+  },
+  {
+   "label": "D3 press: Simulate on electric \"E2 PLC inputs 1\"",
+   "pressed": "E2 PLC inputs 1",
+   "started": true,
+   "t": 3.3,
+   "fluidRan": "0 Machine",
+   "elecRan": [
+    "E2 PLC inputs 1"
+   ],
+   "pmaxBar": 169.4,
+   "pump": "63.8 L/min \u00b7 169.4 bar",
+   "elecParts": [],
+   "notes": [],
+   "toasts": [],
+   "err": ""
+  }
+ ]
+}

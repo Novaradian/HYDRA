@@ -1,0 +1,17 @@
+{
+ "note": "Recorded 2026-12-28 from the sim-0.8 build (both engines) before the classic solver was removed. tests/engine/m3_st.ts reads this file.",
+ "timer": {
+  "events": {
+   "core": "0.400 1Y1 true",
+   "classic": "0.400 1Y1 true"
+  },
+  "scans": {
+   "core": 201,
+   "classic": 201
+  }
+ },
+ "sequence": {
+  "core": "1Y1+@0.05 2Y1+@2.45 1Y1-@4.86 1Y2+@4.86 2Y1-@6.51 2Y2+@6.51 1Y2-@8.15 2Y2-@8.15",
+  "classic": "1Y1+@0.05 2Y1+@2.46 1Y1-@4.87 1Y2+@4.87 2Y1-@6.52 2Y2+@6.52 1Y2-@8.17 2Y2-@8.17"
+ }
+}

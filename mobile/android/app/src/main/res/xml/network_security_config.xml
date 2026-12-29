@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HYDRA: AI servers on the user's own network (Ollama, LM Studio …) often use plain http://, e.g.
+     http://192.168.1.20:11434/v1. The app itself refuses http:// for any address that is not local (see
+     mobile/src/ai_url.ts), so a key never crosses the internet unencrypted. Everything else stays https. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

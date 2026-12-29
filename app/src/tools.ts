@@ -38,7 +38,7 @@ function loadInto(w: any, k: Kind, item?: any, blank?: boolean) {
 }
 export function openTool(k: Kind, item?: any) {
   const html = k === 'valve' ? VALVE_HTML : SKETCH_HTML;
-  if (prefs.value.toolMode === 'overlay') { overlayTool.value = { kind: k, item }; return; }
+  if (prefs.value.toolMode === 'overlay' || (window as any).HYDRA_NATIVE) { overlayTool.value = { kind: k, item }; return; } // phone app: no pop-up windows
   const cur = wins[k];
   if (cur && !cur.closed) { cur.focus(); if (item) loadInto(cur, k, item); return; }
   const w = window.open('', 'hydra-' + k, `popup,width=${Math.min(1440, screen.availWidth)},height=${Math.min(900, screen.availHeight)}`);
@@ -68,7 +68,7 @@ export function startValveRenderer() {
         renderer = api;
         const items = STD_VALVES.map(v => { const d = stdValveDef(v, api.newDefinition); return valveAsStd(v, d); });
         const svgs: Record<string, string> = {};
-        items.forEach(it => { try { svgs[it.id] = cleanSvg(api.svgOf(it.valve)); } catch (e) { console.warn(e); } });
+        items.forEach(it => { try { svgs[it.id] = cleanSvg(api.svgOf(bareDef(it.valve))); } catch (e) { console.warn(e); } });
         stdValveItems.value = items; valveSvgs.value = { ...valveSvgs.value, ...svgs };
         queue.splice(0).forEach(fn => fn(api));
       }
@@ -76,11 +76,15 @@ export function startValveRenderer() {
   };
   document.body.appendChild(f);
 }
+// Valve Creator v2 draws path throttles / checks itself; HYDRA's canvas adds them (valveExtras), so the hidden
+// renderer gets the definition without them — the drawing is then the same as with the old renderer.
+export function bareDef(def: any) { if (!def?.boxes?.some((b: any) => (b?.paths || []).some((p: any) => p.thr || p.chk))) return def;
+  return { ...def, boxes: def.boxes.map((b: any) => ({ ...b, paths: (b.paths || []).map(({ thr, chk, ...p }: any) => p) })) }; }
 export function cleanSvg(s: string) { return String(s || '').replace(/<\?xml[^>]*>/, '').replace(/\swidth="[^"]*mm"/, '').replace(/\sheight="[^"]*mm"/, ''); }
 export function valveSvg(def: any, key: string): string {
   const have = valveSvgs.value[key]; if (have) return have;
-  if (renderer) { try { const s = cleanSvg(renderer.svgOf(def)); valveSvgs.value = { ...valveSvgs.value, [key]: s }; return s; } catch { return ''; } }
-  queue.push(api => { try { valveSvgs.value = { ...valveSvgs.value, [key]: cleanSvg(api.svgOf(def)) }; } catch { } });
+  if (renderer) { try { const s = cleanSvg(renderer.svgOf(bareDef(def))); valveSvgs.value = { ...valveSvgs.value, [key]: s }; return s; } catch { return ''; } }
+  queue.push(api => { try { valveSvgs.value = { ...valveSvgs.value, [key]: cleanSvg(api.svgOf(bareDef(def))) }; } catch { } });
   return '';
 }
 export const valveChecks = (def: any) => { try { return renderer ? renderer.checksOf(def) : []; } catch { return []; } };

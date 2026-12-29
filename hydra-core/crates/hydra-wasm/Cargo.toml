@@ -1,0 +1,15 @@
+[package]
+name = "hydra-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "HYDRA engine as a WebAssembly module (plain C ABI, JSON in and out)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+hydra-sim = { path = "../hydra-sim" }
+hydra-plc = { path = "../hydra-plc" }
+hydra-elec = { path = "../hydra-elec" }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }

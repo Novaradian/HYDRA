@@ -14,6 +14,8 @@ import { compile, HUMAN, HATS, ENTRY_ORDER, topBlocks, type Program, type Var, t
 import { loadBlockly, blockly, ctx, toolbox, defaultWorkspace } from './blocks';
 import * as dst from '../designer/state';
 import { machineSheet } from './link';
+import { stIo } from './st';
+import { blocksToST, stProgramFrom } from './toST';
 import { LiveNum } from './panel/Widgets';
 
 const leftTab = signal<'progs' | 'vars'>('progs');
@@ -28,23 +30,40 @@ let WS: any = null; // the visible Blockly workspace
 
 export function LogicCoder({ tab }: { tab: S.Tab }) {
   const p = S.project.value; const n = tab.nodeId ? p?.nodes[tab.nodeId] : null; const pr = n ? L.progOf(p, n.id) : null;
-  useEffect(() => { // programs from older files (or just created) get the five entry points; outside undo
-    const pp = S.project.value; if (!pp || !n || n.type !== 'program') return; const x = pp.programs[n.id];
-    if (!x) S.project.value = produce(pp, (d: any) => { d.programs[n.id] = { id: n.id, name: n.name, language: 'Blocks', ws: defaultWorkspace(), vars: [], scanMs: 10 }; }) as any;
-    else if (!x.ws) S.project.value = produce(pp, (d: any) => { const q = d.programs[n.id]; q.ws = defaultWorkspace(); q.vars ||= []; q.scanMs ||= 10; q.language = 'Blocks'; d.nodes[n.id].language = 'Blocks'; }) as any;
-  }, [n?.id, !!pr?.ws]);
+  useEffect(() => { if (n) prepProg(n.id); }, [n?.id, !!pr?.ws]);
   if (!p) return <Chooser title={t('Open or create a project to write PLC programs')} />;
   if (!n || n.type !== 'program') return <Chooser title={t('Choose a program')} />;
-  if (!pr?.ws) return <div class="hd"><div class="dempty"><Icon name="binary" size={24} /><span>{t('Preparing program…')}</span></div></div>;
+  if (!pr?.ws && pr?.language !== 'ST') return <div class="hd"><div class="dempty"><Icon name="binary" size={24} /><span>{t('Preparing program…')}</span></div></div>;
   return <LCBody progId={n.id} />;
 }
 
+// programs from older files (or just created) get the five entry points; outside undo
+function prepProg(id: string) {
+  const pp = S.project.value; const n = pp?.nodes[id]; if (!pp || !n || n.type !== 'program') return; const x = pp.programs[n.id];
+  if (!x) S.project.value = produce(pp, (d: any) => { d.programs[n.id] = { id: n.id, name: n.name, language: 'Blocks', ws: defaultWorkspace(), vars: [], scanMs: 10 }; }) as any;
+  else if (!x.ws && x.language !== 'ST') S.project.value = produce(pp, (d: any) => { const q = d.programs[n.id]; q.ws = defaultWorkspace(); q.vars ||= []; q.scanMs ||= 10; q.language = 'Blocks'; d.nodes[n.id].language = 'Blocks'; }) as any;
+}
+/** a new program (blocks, or Structured Text); returns its id */
+export function addProgram(stLang = false): string | null {
+  const id = S.addNode('program', null); if (!id || !stLang) return id; const pp = S.project.value!;
+  S.project.value = produce(pp, (d: any) => { d.programs[id] = { id, name: d.nodes[id].name, language: 'ST', code: ST_TEMPLATE, scanMs: 10 }; d.nodes[id].language = 'ST'; }) as any; return id;
+}
+/** phone: the program editor alone (blocks or Structured Text), without the desktop panels */
+export function PhoneProgEditor({ progId }: { progId: string }) {
+  const p = S.project.value; const pr = p ? L.progOf(p, progId) : null;
+  useEffect(() => { prepProg(progId); recheck(progId); }, [progId, !!pr?.ws]);
+  if (!pr || (!pr.ws && pr.language !== 'ST')) return <div class="dempty"><Icon name="binary" size={24} /><span>{t('Preparing program…')}</span></div>;
+  return pr.language === 'ST' ? <STEditor key={progId} progId={progId} pr={pr} /> : <BlocklyHost key={progId + (S.readOnly.value ? ':ro' : '')} progId={progId} />;
+}
+export const progIssues = (progId: string) => issuesSig.value.prog === progId ? issuesSig.value : { prog: progId, list: [] as PIssue[], ok: true };
+
 function Chooser({ title }: { title: string }) {
   const p = S.project.value; const list = L.programNodes(p);
-  const add = () => { const id = S.addNode('program', null); if (id) S.openSheetTab(id); };
+  const add = () => { const id = addProgram(false); if (id) S.openSheetTab(id); };
+  const addST = () => { const id = addProgram(true); if (id) S.openSheetTab(id); };
   return <div class="hd"><div class="dchooser">
     <div class="dhead"><Icon name="binary" size={22} /><div><h2>{t('Logic Coder')}</h2><p>{title}</p></div><div class="grow" /><Btn icon="home" label={t('Back to Home')} onClick={() => S.activeTab.value = 'home'} /></div>
-    <div class="dbody">{p ? <><div class="row-end wrap" style={{ justifyContent: 'flex-start' }}><Btn kind="primary" icon="plus" label={t('New program')} onClick={add} /></div>
+    <div class="dbody">{p ? <><div class="row-end wrap" style={{ justifyContent: 'flex-start' }}><Btn kind="primary" icon="plus" label={t('New program')} onClick={add} /><Btn icon="file-text" label={t('New Structured Text program')} onClick={addST} /></div>
       <h3>{t('Programs in this project')}</h3>{list.length ? <div class="list">{list.map(x => <button class="row" onClick={() => S.openSheetTab(x.id)}><Icon name="binary" />{x.name}<small>{L.isActiveProg(p, x.id) ? t('active') : ''} · {p.programs[x.id]?.ws ? `${countBlocks(p.programs[x.id])} ${t('blocks')}` : (p.programs[x.id]?.language || '')}</small></button>)}</div> : <p class="muted">{t('No programs yet.')}</p>}
       <p class="muted small">{t('A program reads the machine’s inputs and drives its outputs every scan (10 ms). Its blocks use the tags of your sheets: valve solenoids, PLC addresses, cylinders and switches.')}</p></>
       : <div class="row-end wrap" style={{ justifyContent: 'flex-start' }}><Btn kind="primary" icon="file-plus" label={t('New Project…')} onClick={() => import('../commands').then(m => m.runCmd('file.new'))} /></div>}</div></div></div>;
@@ -56,7 +75,8 @@ function LCBody({ progId }: { progId: string }) {
   const p = S.project.value!; const pr = p.programs[progId] as Program; const T = signals(p);
   const run = L.RT.value; const mine = run && run.progId === progId ? run.rt : null; L.tick.value;
   const iss = issuesSig.value.prog === progId ? issuesSig.value : { list: [], ok: true };
-  const stale = mine && mine.prog.ws !== pr.ws && mine.state !== 'stopped';
+  const isST = pr.language === 'ST';
+  const stale = mine && (isST ? mine.prog.code !== pr.code : mine.prog.ws !== pr.ws) && mine.state !== 'stopped';
   const pn = panes.value;
   return <div class="hd lc">
     <LCToolbar progId={progId} pr={pr} T={T} />
@@ -66,9 +86,9 @@ function LCBody({ progId }: { progId: string }) {
     {stale && <div class="dctxbar"><Icon name="info" size={14} /><span>{t('The program was edited while running — Stop and Run again to use the changes.')}</span></div>}
     {mine?.message && mine.state !== 'stopped' && <div class="dctxbar lcmsg"><Icon name="info" size={14} /><span>{mine.message}</span></div>}
     <div class="hdmain" style={{ gridTemplateColumns: `${pn.left ? '268px' : '30px'} minmax(0,1fr) ${pn.right ? '318px' : '30px'}` }}>
-      {pn.left ? <aside class="dleft"><LeftPanel progId={progId} pr={pr} /></aside> : <Strip side="left" />}
-      <section class="dcenter"><BlocklyHost key={progId + (S.readOnly.value ? ':ro' : '')} progId={progId} />{dock.value.open && <Dock progId={progId} pr={pr} T={T} issues={iss.list} />}</section>
-      {pn.right ? <aside class="dright"><RightPanel progId={progId} pr={pr} T={T} issues={iss.list} /></aside> : <Strip side="right" />}
+      {pn.left ? <aside class="dleft">{isST ? <STNames T={T} pr={pr} /> : <LeftPanel progId={progId} pr={pr} />}</aside> : <Strip side="left" />}
+      <section class="dcenter">{isST ? <STEditor key={progId} progId={progId} pr={pr} /> : <BlocklyHost key={progId + (S.readOnly.value ? ':ro' : '')} progId={progId} />}{dock.value.open && <Dock progId={progId} pr={pr} T={T} issues={iss.list} />}</section>
+      {pn.right ? <aside class="dright">{isST ? <STVars progId={progId} pr={pr} /> : <RightPanel progId={progId} pr={pr} T={T} issues={iss.list} />}</aside> : <Strip side="right" />}
     </div>
   </div>;
 }
@@ -85,7 +105,7 @@ function LCToolbar({ progId, pr, T }: { progId: string; pr: Program; T: SigTable
   const errs = iss.filter(i => i.level === 'err').length, warns = iss.filter(i => i.level === 'warn').length;
   const [menu, setMenu] = useState(false); const ref = useRef<HTMLSpanElement>(null);
   const doRun = () => { const c = L.run(progId); if (c && !c.ok) { dock.value = { open: true, tab: 'rules' }; S.toast(`${c.issues.filter(i => i.level === 'err').length} ${t('errors — the program cannot run yet')}`, 'err'); } };
-  const exportItems: MenuItem[] = [{ header: t('Program') }, { label: t('Program (JSON)'), icon: 'file-json', onSelect: () => exportJson(pr) }, { label: t('Import program (JSON)…'), icon: 'import', onSelect: () => importJson(progId) },
+  const exportItems: MenuItem[] = [{ header: t('Program') }, { label: t('Program (JSON)'), icon: 'file-json', onSelect: () => exportJson(pr) }, ...(pr.language === 'ST' ? [] : [{ label: t('Structured Text copy'), icon: 'file-text', onSelect: () => copyAsST(pr, T) }]), { label: t('Import program (JSON)…'), icon: 'import', onSelect: () => importJson(progId) },
     { header: t('Tables') }, { label: t('I/O table (CSV)'), icon: 'sheet', onSelect: () => download(`${fname(pr.name)}_io.csv`, ioCsv(T), 'text/csv') },
     { label: t('Event log (CSV)'), icon: 'sheet', disabled: !mine, onSelect: () => mine && download(`${fname(pr.name)}_events.csv`, mine.eventsCsv(), 'text/csv') },
     { label: t('Timing trace (CSV)'), icon: 'sheet', disabled: !mine || !mine.trace.t.length, onSelect: () => mine && download(`${fname(pr.name)}_trace.csv`, mine.traceCsv(), 'text/csv') }];
@@ -113,10 +133,20 @@ function LCToolbar({ progId, pr, T }: { progId: string; pr: Program; T: SigTable
   </div>{menu && ref.current && <Popover anchor={ref.current} placement="bottom-end" onClose={() => setMenu(false)}><MenuList items={exportItems} onDone={() => setMenu(false)} /></Popover>}</div>;
 }
 const fname = (s: string) => (s || 'program').replace(/[^\w.-]+/g, '_');
-function exportJson(pr: Program) { download(`${fname(pr.name)}.hydraprog.json`, JSON.stringify({ format: 'hydra.program', version: 1, name: pr.name, scanMs: pr.scanMs, vars: pr.vars, workspace: pr.ws, estop: pr.estop, estopNc: pr.estopNc }, null, 2), 'application/json'); S.toast(t('Program exported'), 'ok'); }
+// Blocks → Structured Text (plc/toST.ts): a new ST program next to this one; the Blocks program stays as it is and stays the
+// one that runs until the user makes the copy active
+function copyAsST(pr: Program, T: SigTable) {
+  const r = blocksToST(pr, T);
+  if (!r.ok) { S.toast(`${t('This program cannot be shown as Structured Text yet. Missing:')} ${[...r.missing, ...r.problems].slice(0, 6).join(', ')}${r.missing.length + r.problems.length > 6 ? ' …' : ''}`, 'warn'); return; }
+  const id = S.addNode('program', null); if (!id) return; const pp = S.project.value!;
+  S.project.value = produce(pp, (d: any) => { d.nodes[id].name = `${pr.name} (ST)`; d.programs[id] = stProgramFrom(pr, r, id, d.nodes[id].name); d.nodes[id].language = 'ST'; }) as any;
+  S.openSheetTab(id); S.toast(t('Structured Text copy made. The Blocks program is unchanged and is still the one that runs.'), 'info');
+}
+function exportJson(pr: Program) { download(`${fname(pr.name)}.hydraprog.json`, JSON.stringify({ format: 'hydra.program', version: 1, name: pr.name, scanMs: pr.scanMs, vars: pr.vars, workspace: pr.ws, ...(pr.language === 'ST' ? { language: 'ST', code: pr.code || '' } : {}), estop: pr.estop, estopNc: pr.estopNc }, null, 2), 'application/json'); S.toast(t('Program exported'), 'ok'); }
 function importJson(progId: string) {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
-  inp.onchange = async () => { const f = inp.files?.[0]; if (!f) return; try { const o = JSON.parse(await f.text()); if (o.format !== 'hydra.program' || !o.workspace) throw new Error(t('Not a HYDRA program file'));
+  inp.onchange = async () => { const f = inp.files?.[0]; if (!f) return; try { const o = JSON.parse(await f.text()); if (o.format !== 'hydra.program' || (!o.workspace && o.language !== 'ST')) throw new Error(t('Not a HYDRA program file'));
+    if (o.language === 'ST') { const pp = S.project.value!; S.project.value = produce(pp, (d: any) => { const q = d.programs[progId]; q.language = 'ST'; q.code = String(o.code || ''); delete q.ws; if (o.scanMs) q.scanMs = o.scanMs; d.nodes[progId].language = 'ST'; }) as any; recheck(progId); S.toast(t('Program imported'), 'ok'); return; }
     L.writeProg(progId, x => { x.ws = o.workspace; x.vars = o.vars || []; if (o.scanMs) x.scanMs = o.scanMs; if (o.estop) { x.estop = o.estop; x.estopNc = o.estopNc; } });
     if (WS) { const B = blockly(); ctx.vars = o.vars || []; B.Events.disable(); try { WS.clear(); B.serialization.workspaces.load(o.workspace, WS); } finally { B.Events.enable(); } }
     S.toast(t('Program imported — blocks that refer to parts of another project show “missing component”'), 'ok'); } catch (e: any) { S.toast(e.message, 'err'); } };
@@ -369,4 +399,53 @@ function Trend({ rt, T, pr }: { rt: any; T: SigTable; pr: Program }) {
       return <g><text x="4" y={y0 + 14} class="lctl">{label(id)}</text><text x="4" y={y0 + 26} class="lctv">{fmtV(rt.valueOf(id))}</text><line x1="120" x2={W - 10} y1={y1} y2={y1} class="lctb" /><path d={d} fill="none" stroke={COLS[k % COLS.length]} stroke-width="1.6" vector-effect="non-scaling-stroke" /></g>; })}
     <text x={W - 10} y={H - 2} text-anchor="end" class="lctv">t {tEnd.toFixed(1)} s · {t('last')} {span} s</text>
   </svg>;
+}
+
+
+// ======================= Structured Text programs (M3: run on hydra-core's ST VM) =======================
+const ST_TEMPLATE = `PROGRAM Main
+VAR
+  (* your variables; the circuit's tags are already known, see the list on the left *)
+  t1 : TON;
+END_VAR
+
+(* example: t1(IN := _1S1, PT := T#500ms);  _1Y1 := t1.Q; *)
+
+END_PROGRAM
+`;
+function STEditor({ progId, pr }: { progId: string; pr: Program }) {
+  const [txt, setTxt] = useState(pr.code || ''); const tm = useRef<any>(0); const gut = useRef<HTMLPreElement>(null);
+  useEffect(() => { recheck(progId); }, [progId, S.project.value?.circuits]);
+  useEffect(() => () => { if (tm.current) { clearTimeout(tm.current); } }, []);
+  const onInput = (e: any) => { const v = e.target.value; setTxt(v); clearTimeout(tm.current); tm.current = setTimeout(() => { tm.current = 0; L.writeProg(progId, x => { x.code = v; }); recheck(progId); }, 400); };
+  const lines = Math.max(1, txt.split('\n').length);
+  // breakpoints: click a line number (marked ●); the line where a running scan stopped is marked ▶
+  void L.tick.value; const marks = L.bps(progId); const cur = L.RT.value; const at = cur && cur.progId === progId ? cur.rt.bpAt : null;
+  return <div class="lc-st" style={{ display: 'flex', flex: '1 1 auto', minHeight: 0, overflow: 'auto', fontFamily: 'var(--mono, monospace)', fontSize: '13px' }}>
+    <pre ref={gut} style={{ margin: 0, padding: '8px 6px', textAlign: 'right', color: 'var(--muted, #888)', userSelect: 'none', minWidth: '3.6em' }}>{Array.from({ length: lines }, (_, i) => {
+      const id = 'st:' + (i + 1); const on = marks.has(id), here = at === id;
+      return <span key={i} role="button" title={on ? t('Remove breakpoint') : t('Set breakpoint')} onClick={() => toggleBp(progId, id)}
+        style={{ cursor: 'pointer', display: 'block', color: on || here ? 'var(--danger, #d33)' : undefined, background: here ? 'var(--warn-bg, rgba(255,200,0,.25))' : undefined }}>{here ? '▶' : on ? '●' : ''}{i + 1}</span>;
+    })}</pre>
+    <textarea class="in" spellcheck={false} aria-label={t('Structured Text program')} value={txt} readOnly={S.readOnly.value} onInput={onInput} wrap="off"
+      style={{ flex: '1 1 auto', resize: 'none', border: 0, margin: 0, padding: '8px', font: 'inherit', lineHeight: 'inherit', whiteSpace: 'pre', minHeight: (lines * 1.4 + 2) + 'em' }} />
+  </div>;
+}
+function STNames({ T, pr }: { T: SigTable; pr: Program }) {
+  const io = useMemo(() => stIo(T), [T]); const KIND: Record<string, string> = { in: 'input', out: 'output', ain: 'analog in', aout: 'analog out', cyl: 'end position' };
+  return <div class="dpanel"><h3>{t('Circuit names in Structured Text')}</h3>
+    <p class="muted small">{t('Use these names in the program without declaring them. A variable declared AT %I0.0 or %Q0.0 is connected to the PLC address of the same name.')}</p>
+    {io.length ? <table class="tbl small"><thead><tr><th>{t('ST name')}</th><th>{t('Tag')}</th><th>{t('Kind')}</th></tr></thead><tbody>{io.map(x => <tr><td class="mono">{x.name}</td><td>{x.tag}{x.addr ? ' · ' + x.addr : ''}</td><td>{t(KIND[x.kind])} · {x.type}</td></tr>)}</tbody></table> : <p class="muted">{t('No signals yet — add solenoids, switches or PLC addresses to a sheet.')}</p>}
+    {pr.comment ? <p class="muted small">{pr.comment}</p> : null}</div>;
+}
+function STVars({ progId, pr }: { progId: string; pr: Program }) {
+  L.tick.value; const run = L.RT.value; const mine = run && run.progId === progId ? run.rt : null;
+  const c0 = useMemo(() => { const p = S.project.value; return p ? compile(pr, signals(p)) : null; }, [pr.code, S.project.value?.circuits]);
+  const src: any = mine && mine.state !== 'stopped' ? mine.c : c0; let vars: any[] = []; try { vars = src?.stVars?.() || []; } catch { vars = []; }
+  const shown = vars;
+  const fmt = (v: any) => typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : typeof v === 'number' ? (Number.isInteger(v) ? String(v) : v.toFixed(4)) : v && typeof v === 'object' ? JSON.stringify(v).slice(0, 60) : String(v);
+  return <div class="dpanel"><h3>{t('Variables')}</h3>
+    {shown.length ? <table class="tbl small"><thead><tr><th>{t('Name')}</th><th>{t('Type')}</th><th>{t('Value')}</th></tr></thead><tbody>{shown.map(v => <tr><td class="mono">{v.prog !== '' && v.prog !== 'MAIN' ? v.prog + '.' : ''}{v.name}{v.at ? ' AT ' + v.at : ''}</td><td>{v.type}</td><td class="mono">{fmt(v.value)}</td></tr>)}</tbody></table>
+      : <p class="muted">{src && !src.ok ? t('Fix the errors (Rule check) to see the variables.') : t('No variables.')}</p>}
+    <p class="muted small">{t('Values update while the program runs. Timers use the exact scan times, so a T#500ms timer switches 500 ms after its input.')}</p></div>;
 }
