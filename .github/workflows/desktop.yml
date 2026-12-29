@@ -5,6 +5,11 @@ name: Build HYDRA (Windows)
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: 'Add the files to the GitHub Release of this version (makes them public)'
+        type: boolean
+        default: false
   push:
     tags: ['v*']
 
@@ -40,7 +45,7 @@ jobs:
       # browser build never ship a stale app/assets/engine/hydra_core.wasm. Its own tests run first.
       - name: hydra-core engine — tests
         working-directory: hydra-core
-        run: cargo test --release --workspace --exclude hydra-wasm
+        run: cargo test --release --workspace --exclude hydra-wasm --no-fail-fast   # one run shows every failure
 
       - name: hydra-core engine — WebAssembly build into the app
         shell: pwsh
@@ -74,6 +79,7 @@ jobs:
         run: python tests/a5_mcp_stdio.py desktop/src-tauri/target/release/hydra.exe
 
       - name: Collect files
+        id: files
         shell: pwsh
         run: |
           $v = (Get-Content desktop/src-tauri/tauri.conf.json | ConvertFrom-Json).version
@@ -83,6 +89,7 @@ jobs:
           Copy-Item desktop/src-tauri/target/release/bundle/msi/*.msi out/
           Compress-Archive -Path dist/HYDRA -DestinationPath "out/HYDRA-$v.zip"
           Get-ChildItem out | Format-Table Name, Length
+          "tag=v$v" >> $env:GITHUB_OUTPUT
 
       - uses: actions/upload-artifact@v4
         with:
@@ -90,9 +97,10 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-      - name: Publish Release (v* tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish Release (v* tags, or the release box in Run workflow)
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || steps.files.outputs.tag }}
           files: out/*
-          generate_release_notes: true
+          generate_release_notes: ${{ github.ref_type == 'tag' }}
