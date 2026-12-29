@@ -32,14 +32,14 @@ When the run has a green tick, open it and scroll to **Artifacts**:
 | Artifact | What is inside |
 |---|---|
 | `HYDRA-android` | `HYDRA-0.8.2.apk`, the Android app |
-| `HYDRA-ios` | `HYDRA-0.8.2-ios-unsigned.ipa`, the iPhone app without an Apple signature |
+| `HYDRA-ios` | `HYDRA-0.8.2-ios-unsigned.ipa`, the iPhone app without an Apple signature (only when you tick the iPhone box in **Run workflow**) |
 
 Artifacts are kept for 90 days and need you to be signed in to GitHub.
 
 ### Make it a Release (download link for everyone)
 
 Create a release on GitHub (**Releases > Draft a new release**) with a new tag that starts with `v`, for example
-`v0.8.2`, and publish it. That starts this build, which attaches the APK and the iOS file to the release. The Windows build
+`v0.8.2`, and publish it. That starts this build, which attaches the APK to the release. For the iOS file, use **Run workflow**, choose the tag and tick the iPhone box. The Windows build
 (`desktop.yml`) starts when the tag is pushed and attaches HYDRA.exe, the installer and the MSI; if those don't
 appear on the release, run **Build HYDRA (Windows)** from the Actions tab or push the tag with git
 (`git tag v0.8.2` then `git push origin v0.8.2`). The phone app takes its version

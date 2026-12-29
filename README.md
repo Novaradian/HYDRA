@@ -64,7 +64,7 @@ Fluid-power symbols follow **ISO 1219**; electrical symbols follow **IEC 60617**
 The app adds a project folder, autosave, backups and the optional AI connections.
 
 **Android:** from the [latest release](../../releases/latest), download `HYDRA-<version>.apk`, open it on the phone
-and allow the install. **iPhone:** the release has an iOS build too; installing it needs an Apple signature, see
+and allow the install. **iPhone:** an iOS build can be made from the Actions tab; installing it needs an Apple signature, see
 [mobile/README.md](mobile/README.md).
 
 **In the browser:**

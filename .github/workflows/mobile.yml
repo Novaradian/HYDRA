@@ -4,6 +4,8 @@
 # It runs by itself when app/ or mobile/ changes on main, from the Actions tab ("Run workflow"), and when a tag
 # such as v0.8.0 is pushed (or a Release is published with a new v* tag); a tag also attaches the files to that
 # GitHub Release, next to the Windows files from desktop.yml. Step-by-step guide: mobile/README.md.
+# The iOS app is built only from the Actions tab with the iPhone box ticked (choose a v* tag there to attach it to that
+# release); all other runs build Android only.
 #
 # Optional repository secrets (Settings > Secrets and variables > Actions). Nothing is required.
 #   Android, so that every new APK installs over the previous one (same signing key each time):
@@ -23,6 +25,11 @@ name: Build HYDRA (Android + iOS)
 
 on:
   workflow_dispatch:
+    inputs:
+      ios:
+        description: 'Also build the iPhone app (waits for a free Mac, can take long)'
+        type: boolean
+        default: false
   push:
     branches: [main]
     tags: ['v*']
@@ -141,6 +148,8 @@ jobs:
           files: out/*
 
   ios:
+    # only when ticked in Run workflow: GitHub's Macs are often busy, and a job that never gets one fails the whole run
+    if: github.event_name == 'workflow_dispatch' && inputs.ios
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
