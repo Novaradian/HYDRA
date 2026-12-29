@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/images/hydra-banner.png" alt="HYDRA — offline CAD and simulator for hydraulic, pneumatic and electrical circuits, with a block-based PLC"></p>
+<p align="center"><img src="docs/images/hydra-intro.gif" alt="HYDRA: draw the circuit, press F5, watch it run"></p>
 
 <p align="center">
   <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Novaradian/HYDRA?label=Download&style=for-the-badge&color=0a66c2" alt="Download the latest release"></a>
