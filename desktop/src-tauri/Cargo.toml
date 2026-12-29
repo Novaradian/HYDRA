@@ -1,6 +1,6 @@
 [package]
 name = "hydra"
-version = "0.8.0"
+version = "0.8.1"
 description = "HYDRA — offline hydraulic, pneumatic and electrical CAD and simulator"
 license = "MIT"
 authors = ["Jignesh"]

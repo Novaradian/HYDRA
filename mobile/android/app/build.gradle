@@ -14,8 +14,8 @@ android {
         applicationId "io.github.novaradian.hydra"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode env('HYDRA_VERSION_CODE', '800').toInteger()
-        versionName env('HYDRA_VERSION_NAME', '0.8.0')
+        versionCode env('HYDRA_VERSION_CODE', '801').toInteger()
+        versionName env('HYDRA_VERSION_NAME', '0.8.1')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

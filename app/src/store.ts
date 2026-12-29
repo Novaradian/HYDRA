@@ -7,7 +7,7 @@ import type { UnitSystem } from './units';
 import { newProgram } from './plc/compile';
 enablePatches();
 
-export const APP_VERSION = '0.8.0';
+export const APP_VERSION = '0.8.1';
 export const FORMAT_VERSION = 2;
 
 export type NodeT = { id: string; type: 'machine' | 'assembly' | 'sheet' | 'programs' | 'program'; name: string; parent: string | null; children: string[]; sheetType?: 'hydraulic' | 'pneumatic' | 'electric'; size?: string; description?: string; created: string; language?: string };

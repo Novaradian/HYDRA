@@ -31,8 +31,8 @@ When the run has a green tick, open it and scroll to **Artifacts**:
 
 | Artifact | What is inside |
 |---|---|
-| `HYDRA-android` | `HYDRA-0.8.0.apk`, the Android app |
-| `HYDRA-ios` | `HYDRA-0.8.0-ios-unsigned.ipa`, the iPhone app without an Apple signature |
+| `HYDRA-android` | `HYDRA-0.8.1.apk`, the Android app |
+| `HYDRA-ios` | `HYDRA-0.8.1-ios-unsigned.ipa`, the iPhone app without an Apple signature |
 
 Artifacts are kept for 90 days and need you to be signed in to GitHub.
 
@@ -139,7 +139,7 @@ The phone layout also opens in a desktop browser: build the web app and open `HY
 
 ## Choices made for this build
 
-- App ID `io.github.novaradian.hydra`, name HYDRA, version 0.8.0 (code 800); a `v` tag sets both.
+- App ID `io.github.novaradian.hydra`, name HYDRA, version 0.8.1 (code 801); a `v` tag sets both.
 - Android 7.0+ (API 24), built for Android 16 (API 36). iOS 15+.
 - Without a signing secret, the APK is signed with a debug key so it still installs.
 - The app always uses the phone layout, on tablets too (turned sideways, the page buttons move to the left side).

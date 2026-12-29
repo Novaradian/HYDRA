@@ -24,7 +24,7 @@ HYDRA.exe is the same offline web build (`dist/HYDRA`) in a native WebView2 wind
 2. **Actions** tab → **Build HYDRA (Windows)** → **Run workflow**.
 3. When it finishes (about 15 minutes the first time, faster later), download **HYDRA-windows** from the run page:
    the portable exe, the installer, the MSI and the browser build zip.
-4. Push a tag such as `v0.8.0` to publish the same files as a GitHub Release.
+4. Push a tag such as `v0.8.1` to publish the same files as a GitHub Release.
 
 The workflow (`.github/workflows/desktop.yml`) also runs the AI bridge unit tests and checks `HYDRA.exe --mcp` over
 stdio, as Claude Desktop starts it.
@@ -48,14 +48,14 @@ The first build compiles about 400 crates and takes 5–15 minutes. Later builds
 ## Output (`desktop/src-tauri/target/release/`)
 | File | Use |
 |---|---|
-| `bundle/nsis/HYDRA_0.8.0_x64-setup.exe` | Installer (per-user) |
-| `bundle/msi/HYDRA_0.8.0_x64_en-US.msi` | MSI for IT deployment |
+| `bundle/nsis/HYDRA_0.8.1_x64-setup.exe` | Installer (per-user) |
+| `bundle/msi/HYDRA_0.8.1_x64_en-US.msi` | MSI for IT deployment |
 | `hydra.exe` | Portable exe: copy it anywhere. It needs WebView2, which Windows 11 has. |
 
 ## Code signing
 The exe is unsigned unless you sign it with your certificate:
 ```
-signtool sign /fd sha256 /tr http://timestamp.digicert.com /td sha256 /f cert.pfx /p <password> HYDRA_0.8.0_x64-setup.exe
+signtool sign /fd sha256 /tr http://timestamp.digicert.com /td sha256 /f cert.pfx /p <password> HYDRA_0.8.1_x64-setup.exe
 ```
 Unsigned, Windows SmartScreen shows "Windows protected your PC" the first time. Click **More info → Run anyway**.
 

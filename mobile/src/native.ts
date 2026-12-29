@@ -138,7 +138,7 @@ async function haptic(kind: 'light' | 'medium' | 'heavy' = 'light') { try { awai
 /** full screen: hide or show the system status bar (the app hides its own bars) */
 async function fullscreen(on: boolean) { try { if (on) await StatusBar.hide(); else await StatusBar.show(); } catch { } }
 
-const bridge = { platform, invoke, share, haptic, fullscreen, version: '0.8.0' };
+const bridge = { platform, invoke, share, haptic, fullscreen, version: '0.8.1' };
 (window as any).HYDRA_NATIVE = bridge;
 
 // system integration: status bar, splash, Android back button

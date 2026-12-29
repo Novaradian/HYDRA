@@ -1,7 +1,7 @@
 {
   "name": "hydra-desktop",
   "private": true,
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "HYDRA.exe — the offline web build (../dist/HYDRA) in a Tauri 2 window",
   "scripts": {
     "icons": "tauri icon app-icon.png -o src-tauri/icons",

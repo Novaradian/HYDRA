@@ -1,6 +1,6 @@
 {
   "name": "hydra-mobile",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": true,
   "description": "HYDRA for Android and iOS: the HYDRA web app (../app) inside a Capacitor shell",
   "license": "MIT",
