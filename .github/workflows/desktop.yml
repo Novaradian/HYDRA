@@ -1,6 +1,7 @@
 # Builds HYDRA for Windows on GitHub's free runner: the web build (HYDRA.html folder), HYDRA.exe (portable),
 # the per-user installer (NSIS, no admin) and the MSI. Run it from the Actions tab ("Run workflow"), or push a tag
-# such as v0.8.0 to also publish a GitHub Release with the files attached.
+# such as v0.8.0 to also publish a GitHub Release with the files attached. A push to main builds too; it adds the files to
+# the release of this version only when that release exists and has no Windows files yet (it never replaces any).
 name: Build HYDRA (Windows)
 
 on:
@@ -11,7 +12,9 @@ on:
         type: boolean
         default: false
   push:
+    branches: [main]
     tags: ['v*']
+    paths-ignore: ['docs/**', '**/*.md']
 
 permissions:
   contents: write   # only used to attach files to a Release when a v* tag is pushed
@@ -97,8 +100,20 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-      - name: Publish Release (v* tags, or the release box in Run workflow)
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.release
+      - name: Does the release of this version still need the Windows files?
+        id: need
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $names = gh release view "${{ steps.files.outputs.tag }}" --json assets --jq '.assets[].name'
+          if ($LASTEXITCODE -eq 0 -and -not ($names -match '\.(exe|msi)$')) { "attach=true" >> $env:GITHUB_OUTPUT; Write-Host "Adding the Windows files to the release" }
+          else { Write-Host "No release for this version, or it already has Windows files: nothing to add" }
+          exit 0
+
+      - name: Publish Release (v* tags, the release box in Run workflow, or a release without Windows files)
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release || steps.need.outputs.attach == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || steps.files.outputs.tag }}
