@@ -188,6 +188,7 @@ function Home() {
     <div class="m-list">
       <button class="m-li" onClick={() => S.openModal('aiconnect')}><span class="grow">{t('AI and API key')}<small>{t('Use your own key from Anthropic, OpenAI or any compatible service')}</small></span>{ic(I.KeyRound, 18)}</button>
       <button class="m-li" onClick={() => runCmd('pref.open')}><span class="grow">{t('Preferences…')}</span>{ic(I.Settings, 18)}</button>
+      <button class="m-li" onClick={() => runCmd('help.docs')}><span class="grow">{t('Documentation')}<small>{t('The HYDRA manual, works offline')}</small></span>{ic(I.BookOpen, 18)}</button>
       <button class="m-li" onClick={() => runCmd('help.about')}><span class="grow">{t('About HYDRA')}</span>{ic(I.Info, 18)}</button>
     </div>
   </div>;
@@ -549,6 +550,7 @@ function MorePage() {
     </div>
     <div class="m-sec">{t('About')}</div>
     <div class="m-list"><Row icon={I.Info} label={`HYDRA v${S.APP_VERSION}`} sub={(window as any).HYDRA_NATIVE ? t('Phone app') : t('Phone layout in the browser')} onClick={() => runCmd('help.about')} />
+      <Row icon={I.BookOpen} label={t('Documentation')} sub={t('The HYDRA manual, works offline')} onClick={() => runCmd('help.docs')} />
       <Row icon={I.Bug} label={t('Error log')} sub={nErr ? `${nErr} ${t('entries')}` : t('No errors')} onClick={() => { sheet.value = 'errors'; }} />
       {!(window as any).HYDRA_NATIVE && <Row icon={I.Monitor} label={t('Desktop layout')} onClick={() => { try { localStorage.setItem('hydra.layout', 'desktop'); } catch { } location.reload(); }} />}</div>
   </div>;

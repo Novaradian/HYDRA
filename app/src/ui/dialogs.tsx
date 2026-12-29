@@ -411,7 +411,12 @@ function ImportDlg() {
       <button class="launch" disabled title={t('Not in this version')}><Icon name="file-down" size={18} /><span><b>{t('DXF / SVG drawings')}</b><small>{t('Circuit sheets export DXF and SVG (File › Export). To turn a drawing into a symbol, import the DXF in the Symbol Sketcher.')}</small></span></button>
     </div></Modal>;
 }
+/** Help › Documentation: the HYDRA manual (assets/manual, copied to manual/ by build.mjs), read offline */
 function DocsDlg() {
+  const [quick, setQuick] = useState(false);
+  if (!quick) return <Modal title={t('HYDRA manual')} icon="book-open" wide="xl" onClose={close} footer={<><Btn icon="map" label={t('Take the tour')} onClick={() => { close(); S.tour.value = 0; }} /><Btn icon="book-open" label={t('Short help')} onClick={() => setQuick(true)} />
+    {!(window as any).HYDRA_NATIVE && <Btn icon="external-link" label={t('Open in its own window')} onClick={() => { if (window.open('manual/index.html', 'hydra-manual', 'popup,width=1280,height=860')) close(); else S.toast(t('The browser blocked the window — allow pop-ups for HYDRA'), 'warn'); }} />}
+    <div class="grow" /><button class="primary" onClick={close}>{t('Close')}</button></>}><iframe class="manual" src="manual/index.html" title={t('HYDRA manual')} /></Modal>;
   return <Modal title={t('Documentation')} icon="book-open" wide onClose={close} footer={<><Btn icon="map" label={t('Take the tour')} onClick={() => { close(); S.tour.value = 0; }} /><div class="grow" /><button class="primary" onClick={close}>{t('Close')}</button></>}>
     <div class="doc">
       <h4>{t('The Home tab')}</h4><p>{t('Home is where projects start and where every module is launched. It has five zones: the top strip (menus, quick access, search, workspace), the left sidebar (history, libraries, project tree, samples, launchers), the centre starred grid, the right inspector and the status bar.')}</p>

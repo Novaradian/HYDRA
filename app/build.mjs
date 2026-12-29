@@ -30,6 +30,10 @@ fs.writeFileSync(OUT + '/HYDRA.html', `<!doctype html>
 ${fs.existsSync(OUT + '/lib/hydra-core.js') ? '<script src="lib/hydra-core.js"></script>' : ''}
 <script src="app/hydra-home.js"></script>
 </body></html>`);
+// ---- the manual (assets/manual: the built pages of hydra-manual.vercel.app), read offline from Help › Documentation. Web links open in the browser. ----
+fs.cpSync('assets/manual', OUT + '/manual', { recursive: true });
+for (const f of fs.readdirSync(OUT + '/manual')) if (f.endsWith('.html') && f !== 'intro.html') { const p = OUT + '/manual/' + f;
+  fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/<a\b(?![^>]*\btarget=)(?=[^>]*\bhref="https?:)/g, '<a target="_blank" rel="noopener"')); }
 for (const f of ['HYDRA_Valve_Creator.html', 'HYDRA_Symbol_Sketcher.html']) fs.copyFileSync('assets/tools/' + f, OUT + '/tools/' + f);
 // ---- HYDRA.bat launcher (localhost server, project folder, install-as-app) ----
 const crlf = s => s.replace(/\r?\n/g, '\r\n');
@@ -89,6 +93,7 @@ Folder
   lib/hydra-pdf.js      pdf.js (Mozilla, Apache-2.0) — reads circuit PDFs for Import › Circuit PDF; loaded only then
   lib/hydra-blockly.js  Blockly (block editor of the Logic Coder) — loaded when a program opens; lib/blockly-media its icons
   lang/                 translation files (Gujarati, Hindi templates)
+  manual/               the HYDRA manual (Help > Documentation, or open manual/index.html)
   tools/                Valve Creator v1.0 and Symbol Sketcher v1.0 as standalone files
 
 Circuit Designer

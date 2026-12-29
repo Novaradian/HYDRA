@@ -1,0 +1,885 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="./">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="author" title="About these documents" href="about.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Calculators" href="calculators.html"><link rel="prev" title="All Commands &amp; Shortcuts" href="commands.html">
+
+    <link rel="shortcut icon" href="static/hydra.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>Part Library - HYDRA 0.8 Manual</title>
+      <link rel="stylesheet" type="text/css" href="static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="static/fonts.css?v=742171e9" />
+    <link rel="stylesheet" type="text/css" href="static/manual.css?v=e8397cd7" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  --font-stack: 'IBM Plex Sans','Segoe UI',system-ui,sans-serif;
+  --font-stack--monospace: 'JetBrains Mono',Consolas,monospace;
+  --color-brand-primary: #0A64C2;
+  --color-brand-content: #0A64C2;
+  --color-brand-visited: #0A64C2;
+  --color-foreground-primary: #1B2633;
+  --color-foreground-secondary: #3A4757;
+  --color-foreground-muted: #5B6878;
+  --color-foreground-border: #C9D3DE;
+  --color-background-primary: #FFFFFF;
+  --color-background-secondary: #F3F6F9;
+  --color-background-hover: #E9EEF3;
+  --color-background-border: #D5DEE7;
+  --color-admonition-background: #F7F9FB;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  --color-brand-primary: #6DB0FF;
+  --color-brand-content: #6DB0FF;
+  --color-brand-visited: #6DB0FF;
+  --color-foreground-primary: #E3EAF2;
+  --color-foreground-secondary: #B7C3D1;
+  --color-foreground-muted: #93A1B2;
+  --color-foreground-border: #4A5869;
+  --color-background-primary: #161D26;
+  --color-background-secondary: #1C2530;
+  --color-background-hover: #24303D;
+  --color-background-border: #2F3C4B;
+  --color-admonition-background: #1C2530;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  --color-brand-primary: #6DB0FF;
+  --color-brand-content: #6DB0FF;
+  --color-brand-visited: #6DB0FF;
+  --color-foreground-primary: #E3EAF2;
+  --color-foreground-secondary: #B7C3D1;
+  --color-foreground-muted: #93A1B2;
+  --color-foreground-border: #4A5869;
+  --color-background-primary: #161D26;
+  --color-background-secondary: #1C2530;
+  --color-background-hover: #24303D;
+  --color-background-border: #2F3C4B;
+  --color-admonition-background: #1C2530;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="index.html"><div class="brand">HYDRA 0.8 Manual</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="hy-brand" href="index.html"><img src="static/hydra-logo.svg" alt="" width="40" height="40"><span><b>HYDRA</b><small>0.8.0 Manual</small></span></a><form class="sidebar-search-container" method="get" action="search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><nav class="hy-tree" aria-label="Manual contents">
+  <details><summary>Getting Started</summary><ul>
+    <li><a href="about.html">About HYDRA</a></li>
+    <li><a href="whats-new.html">What&#39;s New</a></li>
+    <li><a href="install.html">Install or Run from a Folder</a></li>
+    <li><a href="first-circuit.html">Your First Circuit</a></li>
+    <li><a href="samples.html">Sample Projects</a></li>
+  </ul></details>
+  <details><summary>User Interface</summary><ul>
+    <li><a href="home-tab.html">Home Tab</a></li>
+    <li><a href="workspaces.html">Window &amp; Panels</a></li>
+    <li><a href="command-search.html">Command Search</a></li>
+    <li><a href="preferences.html">Themes &amp; Preferences</a></li>
+  </ul></details>
+  <details><summary>Circuit Designer</summary><ul>
+    <li><a href="placing-parts.html">Placing Parts</a></li>
+    <li><a href="lines.html">Lines &amp; Junctions</a></li>
+    <li><a href="values.html">Values &amp; Sizes</a></li>
+    <li><a href="ruler.html">Ruler &amp; Reference Lines</a></li>
+    <li><a href="cross-references.html">IDs, Links &amp; Cross-References</a></li>
+    <li><a href="assemblies.html">Assemblies &amp; Machine Sheets</a></li>
+    <li><a href="rule-check.html">Rule Check</a></li>
+    <li><a href="import-circuit.html">Import a Circuit</a></li>
+  </ul></details>
+  <details><summary>Simulation</summary><ul>
+    <li><a href="drives.html">Pumps, Motors &amp; Drives</a></li>
+    <li><a href="run-simulation.html">Run Simulation</a></li>
+    <li><a href="simulation-graph.html">Simulation Graph</a></li>
+    <li><a href="solver.html">Solver &amp; Fluid</a></li>
+    <li><a href="neural-networks.html">Neural Networks</a></li>
+  </ul></details>
+  <details><summary>Electric &amp; PLC</summary><ul>
+    <li><a href="electric.html">Electric Circuit Designer</a></li>
+    <li><a href="mixed-sheets.html">Electric Parts on a Hydraulic Sheet</a></li>
+    <li><a href="plc-cards.html">PLC Cards</a></li>
+    <li><a href="logic-coder.html">Logic Coder</a></li>
+    <li><a href="structured-text.html">Structured Text</a></li>
+    <li><a href="operator-panel.html">Operator Panel</a></li>
+  </ul></details>
+  <details><summary>Custom Parts</summary><ul>
+    <li><a href="valve-creator.html">Valve Creator</a></li>
+    <li><a href="symbol-sketcher.html">Symbol Sketcher</a></li>
+    <li><a href="library-manager.html">Library Manager</a></li>
+  </ul></details>
+  <details><summary>AI Assistant</summary><ul>
+    <li><a href="ai-connect.html">Connect an AI</a></li>
+    <li><a href="ai-build.html">Build a Circuit with AI</a></li>
+  </ul></details>
+  <details><summary>Files &amp; Export</summary><ul>
+    <li><a href="projects.html">Projects &amp; Backups</a></li>
+    <li><a href="export.html">PDF, SVG, PNG and DXF</a></li>
+    <li><a href="parts-list.html">Parts List &amp; Netlist</a></li>
+  </ul></details>
+  <details open><summary>Reference</summary><ul>
+    <li><a href="commands.html">All Commands &amp; Shortcuts</a></li>
+    <li><a href="#" aria-current="page">Part Library</a></li>
+    <li><a href="calculators.html">Calculators</a></li>
+    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+  </ul></details>
+</nav><div class="hy-links"><a class="hy-dl" href="https://github.com/Novaradian/HYDRA/releases/latest">Download HYDRA</a><a href="https://github.com/Novaradian/HYDRA">GitHub</a><a href="https://novaradian.com/">novaradian.com</a></div></div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          
+
+<div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="part-library">
+<h1>Part Library<a class="headerlink" href="#part-library" title="Link to this heading">¶</a></h1>
+<p>The 612 parts that come with HYDRA, by category. Type any of these names in the <span class="guilabel">Library</span> panel to find the part. See <a class="reference internal" href="placing-parts.html"><span class="doc">Placing Parts</span></a>. Some parts, such as cylinders and flow controls, are listed under both <em>Hydraulic</em> and <em>Pneumatic</em>, because they work with oil and with air.</p>
+<p>Directional valves are not listed one by one, because there are too many combinations. Search by ports and positions, such as <code class="docutils literal notranslate"><span class="pre">4/3</span> <span class="pre">closed</span></code> or <code class="docutils literal notranslate"><span class="pre">3/2</span> <span class="pre">roller</span></code>. If yours is missing, build it in the <a class="reference internal" href="valve-creator.html"><span class="doc">Valve Creator</span></a>.</p>
+<section id="hydraulic">
+<h2>Hydraulic<a class="headerlink" href="#hydraulic" title="Link to this heading">¶</a></h2>
+<section id="pumps-motors-31">
+<h3>Pumps &amp; motors (31)<a class="headerlink" href="#pumps-motors-31" title="Link to this heading">¶</a></h3>
+<table class="hlist"><tr><td><ul class="simple">
+<li><p>Hydraulic pump, fixed displacement</p></li>
+<li><p>Hydraulic pump, variable displacement</p></li>
+<li><p>Hydraulic motor, fixed displacement, one direction</p></li>
+<li><p>Electric motor (prime mover)</p></li>
+<li><p>Hydraulic pump, fixed displacement, two flow directions</p></li>
+<li><p>Hydraulic pump, variable displacement, two flow directions</p></li>
+<li><p>Hydraulic pump, variable, pressure compensated, case drain</p></li>
+<li><p>Hydraulic pump, fixed displacement, with case drain</p></li>
+<li><p>Hydraulic pump / motor, fixed displacement</p></li>
+<li><p>Hydraulic pump / motor, variable displacement</p></li>
+<li><p>Hydraulic motor, fixed displacement, two directions</p></li>
+<li><p>Hydraulic motor, variable displacement, one direction</p></li>
+<li><p>Hydraulic motor, variable displacement, two directions</p></li>
+<li><p>Hydraulic motor, fixed, two directions, case drain</p></li>
+<li><p>Hand pump</p></li>
+<li><p>Combustion engine (prime mover)</p></li>
+</ul>
+</td><td><ul class="simple">
+<li><p>Electric motor, variable speed (drive)</p></li>
+<li><p>Hydraulic double pump, fixed displacement, common shaft</p></li>
+<li><p>Pressure intensifier</p></li>
+<li><p>Hydraulic pump, variable, with stroking and counter piston (electro-hydraulic control)</p></li>
+<li><p>Hydraulic motor, fixed displacement, one direction, case drain</p></li>
+<li><p>Hydraulic motor, variable displacement, two directions, case drain</p></li>
+<li><p>Hydraulic motor, low-speed high-torque (orbital), two directions</p></li>
+<li><p>Hydraulic motor, two directions, with spring-applied brake (pressure released)</p></li>
+<li><p>Motor-pump unit (electric motor and fixed pump)</p></li>
+<li><p>Hydraulic energy source</p></li>
+<li><p>Stepping motor (drive)</p></li>
+<li><p>Pump, 3 connections (outline)</p></li>
+<li><p>Pump, 4 connections (outline)</p></li>
+<li><p>Pump, 5 connections (outline)</p></li>
+<li><p>Pump, 6 connections (outline)</p></li>
+</ul>
+</td></tr></table></section>
+<section id="cylinders-actuators-29">
+<h3>Cylinders &amp; actuators (29)<a class="headerlink" href="#cylinders-actuators-29" title="Link to this heading">¶</a></h3>
+<table class="hlist"><tr><td><ul class="simple">
+<li><p>Cylinder, double-acting, single rod</p></li>
+<li><p>Cylinder, single-acting, spring return</p></li>
+<li><p>Cylinder, double-acting, through rod</p></li>
+<li><p>Cylinder, single-acting, return by external force</p></li>
+<li><p>Plunger (ram) cylinder</p></li>
+<li><p>Telescopic cylinder, single-acting</p></li>
+<li><p>Telescopic cylinder, double-acting</p></li>
+<li><p>Cylinder, double-acting, cushioned both ends</p></li>
+<li><p>Cylinder, double-acting, adjustable cushioning both ends</p></li>
+<li><p>Cylinder, double-acting, adjustable cushioning at cap end</p></li>
+<li><p>Cylinder, through rod, cushioned both ends</p></li>
+<li><p>Cylinder, double-acting, with rod lock</p></li>
+<li><p>Tandem cylinder (two pistons, common rod)</p></li>
+<li><p>Multi-position cylinder (two cylinders back to back)</p></li>
+<li><p>Semi-rotary actuator, double-acting</p></li>
+</ul>
+</td><td><ul class="simple">
+<li><p>Cylinder, double-acting, cushioned at rod end</p></li>
+<li><p>Cylinder, double-acting, adjustable cushioning at rod end</p></li>
+<li><p>Cylinder, through rod, adjustable cushioning both ends</p></li>
+<li><p>Cylinder, double-acting, magnetic piston, adjustable cushioning both ends</p></li>
+<li><p>Cylinder, magnetic piston, with position transducer (analog output)</p></li>
+<li><p>Cylinder, magnetic piston, with two limit switches</p></li>
+<li><p>Rodless cylinder (slide), double-acting</p></li>
+<li><p>Rodless cylinder (slide) with guide</p></li>
+<li><p>Cylinder with rod clamping unit, released by spring (clamps under pressure)</p></li>
+<li><p>Cylinder, double-acting, piston rod with latching</p></li>
+<li><p>Cylinder, double-acting, large rod (area ratio ~2:1)</p></li>
+<li><p>Cylinder with guide unit (anti-rotation)</p></li>
+<li><p>Cylinder, single-acting, spring extend (retract by pressure)</p></li>
+<li><p>Cylinder with mechanical locking device on rod</p></li>
+</ul>
+</td></tr></table></section>
+<section id="non-return-flow-53">
+<h3>Non-return &amp; flow (53)<a class="headerlink" href="#non-return-flow-53" title="Link to this heading">¶</a></h3>
+<table class="hlist"><tr><td><ul class="simple">
+<li><p>Non-return (check) valve</p></li>
+<li><p>Throttle valve, adjustable</p></li>
+<li><p>One-way flow control valve</p></li>
+<li><p>Non-return valve, spring loaded</p></li>
+<li><p>Pilot-operated check valve</p></li>
+<li><p>Check valve, pilot to close</p></li>
+<li><p>Double pilot-operated check valve</p></li>
+<li><p>Throttle (fixed restrictor)</p></li>
+<li><p>Orifice (viscosity independent), fixed</p></li>
+<li><p>Orifice, adjustable</p></li>
+<li><p>Flow-control valve, 2-way, pressure compensated</p></li>
+<li><p>Flow-control valve, 2-way, compensated, with bypass check</p></li>
+<li><p>Flow-control valve, 3-way (priority / bypass)</p></li>
+<li><p>Flow-control valve, proportional</p></li>
+<li><p>Flow divider</p></li>
+<li><p>Flow divider-combiner</p></li>
+<li><p>Shut-off valve, manual</p></li>
+<li><p>Logic element (2-way slip-in cartridge)</p></li>
+<li><p>Logic element with control cover and shuttle valve</p></li>
+<li><p>Pressure compensator, 2-way (cartridge)</p></li>
+<li><p>Shuttle valve, hydraulic</p></li>
+<li><p>Logic element, seat type, area ratio 1:1</p></li>
+<li><p>Logic element, seat type, area ratio ≤ 0.7 (poppet)</p></li>
+<li><p>Logic element, seat type, area ratio ≥ 0.7</p></li>
+<li><p>Logic element, seat type with throttle (damping) nose, area ratio ≤ 0.7</p></li>
+<li><p>Logic element, seat type with throttle (damping) nose, area ratio ≥ 0.7</p></li>
+<li><p>Logic element, seat type 1:1 with control nozzle</p></li>
+</ul>
+</td><td><ul class="simple">
+<li><p>Logic element, slide (spool) type</p></li>
+<li><p>Logic element, slide type with check</p></li>
+<li><p>Logic element, slide type with check (b)</p></li>
+<li><p>Logic element, seat type 1:1, two B connections</p></li>
+<li><p>2-way built-in valve, area ratio 1:2</p></li>
+<li><p>Non-return valve, without spring</p></li>
+<li><p>Non-return valve, without spring (compact)</p></li>
+<li><p>Non-return valve, spring loaded</p></li>
+<li><p>Non-return valve, spring loaded (long)</p></li>
+<li><p>Non-return valve, without spring, closed end</p></li>
+<li><p>Non-return valve, spring loaded (element)</p></li>
+<li><p>Pilot-operated check valve, spring, pilot to open (both flow directions)</p></li>
+<li><p>Pilot-operated check valve, spring, de-lockable (no frame)</p></li>
+<li><p>Pilot-operated check valve, spring, with pilot and drain line</p></li>
+<li><p>Double pilot-operated check valve (X10730)</p></li>
+<li><p>Non-return valve block, both directions</p></li>
+<li><p>Angle-type non-return valve, without spring</p></li>
+<li><p>Angle-type non-return valve, without spring (variant)</p></li>
+<li><p>Angle-type non-return valve housing (no valve graphic)</p></li>
+<li><p>Angle-type non-return valve housing (variant)</p></li>
+<li><p>Shuttle valve (non-return / OR)</p></li>
+<li><p>Throttle, fixed setting</p></li>
+<li><p>Throttle valve, adjustable</p></li>
+<li><p>Throttle valve, adjustable (variant)</p></li>
+<li><p>Orifice, fixed setting</p></li>
+<li><p>Flow-control valve, adjustable (X10630)</p></li>
+</ul>
+</td></tr></table></section>
+<section id="pressure-control-22">
+<h3>Pressure control (22)<a class="headerlink" href="#pressure-control-22" title="Link to this heading">¶</a></h3>
+<table class="hlist"><tr><td><ul class="simple">
+<li><p>Pressure-relief valve, direct operated</p></li>
+<li><p>Pressure-reducing valve, direct operated</p></li>
+<li><p>Safety relief valve, fixed setting</p></li>
+<li><p>Pressure-relief valve, proportional</p></li>
+<li><p>Pressure-relief valve, pilot operated</p></li>
+<li><p>Pressure-relief valve, pilot operated, remote vent X</p></li>
+<li><p>Differential pressure-relief valve</p></li>
+<li><p>Dual cross-line relief valve (motor protection)</p></li>
+<li><p>Pressure-reducing valve, pilot operated</p></li>
+<li><p>Pressure-reducing valve with bypass check</p></li>
+<li><p>Pressure-reducing valve, proportional</p></li>
+</ul>
+</td><td><ul class="simple">
+<li><p>Sequence valve, direct operated, external drain</p></li>
+<li><p>Sequence valve, externally piloted</p></li>
+<li><p>Sequence valve with bypass check</p></li>
+<li><p>Counterbalance valve with integral check</p></li>
+<li><p>Overcentre valve, externally piloted</p></li>
+<li><p>Unloading valve, externally piloted</p></li>
+<li><p>Pressure-relief valve, solenoid vented</p></li>
+<li><p>Pressure switch, adjustable</p></li>
+<li><p>Dual counterbalance valve (sandwich), cross-piloted</p></li>
+<li><p>Pressure-reducing valve, 3-way (relieving to T)</p></li>
+<li><p>Accumulator charging valve</p></li>
+</ul>
+</td></tr></table></section>
+<section id="conditioning-measurement-53">
+<h3>Conditioning &amp; measurement (53)<a class="headerlink" href="#conditioning-measurement-53" title="Link to this heading">¶</a></h3>
+<table class="hlist"><tr><td><ul class="simple">
+<li><p>Filter</p></li>
+<li><p>Cooler</p></li>
+<li><p>Reservoir (tank), vented</p></li>
+<li><p>Accumulator, gas-loaded</p></li>
+<li><p>Pressure gauge</p></li>
+<li><p>Filter with visual clogging indicator</p></li>
+<li><p>Filter with bypass check valve</p></li>
+<li><p>Filter with electrical clogging switch</p></li>
+<li><p>Suction strainer in tank</p></li>
+<li><p>Magnetic filter</p></li>
+<li><p>Cooler, water-cooled</p></li>
+<li><p>Cooler, air-cooled with fan motor</p></li>
+<li><p>Heater</p></li>
+<li><p>Temperature controller (heat and cool)</p></li>
+<li><p>Reservoir, pressurized (closed)</p></li>
+<li><p>Reservoir, return below fluid level</p></li>
+<li><p>Accumulator, spring-loaded</p></li>
+<li><p>Accumulator, weight-loaded</p></li>
+<li><p>Gas bottle (auxiliary gas volume)</p></li>
+<li><p>Thermometer</p></li>
+<li><p>Flow meter</p></li>
+<li><p>Flow indicator</p></li>
+<li><p>Level indicator (sight glass)</p></li>
+<li><p>Level switch (float)</p></li>
+<li><p>Pressure transducer (electrical output)</p></li>
+<li><p>Temperature switch</p></li>
+<li><p>Differential pressure gauge</p></li>
+</ul>
+</td><td><ul class="simple">
+<li><p>Pressure gauge with isolating valve</p></li>
+<li><p>Tachometer (speed measurement)</p></li>
+<li><p>Torque meter</p></li>
+<li><p>Contamination sensor (particle counter)</p></li>
+<li><p>Signal converter, pressure → digital electrical output</p></li>
+<li><p>Signal converter, pressure → switching electrical output</p></li>
+<li><p>Signal converter, volume flow → analog electrical output</p></li>
+<li><p>Signal converter, volume flow → digital electrical output</p></li>
+<li><p>Signal converter, volume flow → switching electrical output</p></li>
+<li><p>Signal converter, level → analog electrical output</p></li>
+<li><p>Signal converter, level → digital electrical output</p></li>
+<li><p>Signal converter, level → switching electrical output</p></li>
+<li><p>Signal converter, temperature → analog electrical output</p></li>
+<li><p>Signal converter, temperature → digital electrical output</p></li>
+<li><p>Signal converter, temperature → switching electrical output</p></li>
+<li><p>Signal converter, speed → analog electrical output</p></li>
+<li><p>Signal converter, speed → digital electrical output</p></li>
+<li><p>Signal converter, speed → switching electrical output</p></li>
+<li><p>Signal converter, force / weight → analog electrical output</p></li>
+<li><p>Signal converter, force / weight → digital electrical output</p></li>
+<li><p>Signal converter, force / weight → switching electrical output</p></li>
+<li><p>Signal converter, position → analog electrical output</p></li>
+<li><p>Signal converter, position → digital electrical output</p></li>
+<li><p>Signal converter, position → switching electrical output</p></li>
+<li><p>Temperature sensor</p></li>
+<li><p>Differential pressure indicator, optical</p></li>
+</ul>
+</td></tr></table></section>
+<section id="directional-valves-59">
+<h3>Directional valves (59)<a class="headerlink" href="#directional-valves-59" title="Link to this heading">¶</a></h3>
+<p>Ready-made valves from 2/2 to 5/3, with solenoid, lever, pilot, roller and spring operators.</p>
+</section>
+<section id="lines-connections-28">
+<h3>Lines &amp; connections (28)<a class="headerlink" href="#lines-connections-28" title="Link to this heading">¶</a></h3>
+<table class="hlist"><tr><td><ul class="simple">
+<li><p>Test point (measuring connection)</p></li>
+<li><p>Quick coupling, connected, with check valves</p></li>
+<li><p>Quick coupling, uncoupled, with check valves</p></li>
+<li><p>Rotary joint, one line</p></li>
+<li><p>Plugged port (blanked connection)</p></li>
+<li><p>Flexible hose</p></li>
+<li><p>Tank breather (air filter)</p></li>
+<li><p>Cover (blind) plate, all ports closed</p></li>
+<li><p>Quick coupler half, without check, decoupled</p></li>
+<li><p>Quick coupler with one check, coupled</p></li>
+<li><p>Quick coupler with one check, decoupled</p></li>
+<li><p>Quick coupler half with check</p></li>
+<li><p>Coupling half, without check</p></li>
+<li><p>Nipple half, without check</p></li>
+</ul>
+</td><td><ul class="simple">
+<li><p>Coupling half with check (closed)</p></li>
+<li><p>Nipple half with check (closed)</p></li>
+<li><p>Coupling half with check (open)</p></li>
+<li><p>Nipple half with check (open)</p></li>
+<li><p>Rotary joint, two lines</p></li>
+<li><p>Rotary joint, three lines</p></li>
+<li><p>Rotary transmission</p></li>
+<li><p>Pipe coil (shock reduction)</p></li>
+<li><p>Tube compensator (expansion joint)</p></li>
+<li><p>Venting, closed, with connection</p></li>
+<li><p>Quick coupling, connected, with check valves (X11740)</p></li>
+<li><p>Quick coupling, connected, without check valves (X11720)</p></li>
+<li><p>Quick coupling, uncoupled, with check valves (X11710)</p></li>
+<li><p>Quick coupling, uncoupled, without check valves (X11690)</p></li>
+</ul>
+</td></tr></table></section>
+<section id="directional-valves-library-182">
+<h3>Directional valves (library) (182)<a class="headerlink" href="#directional-valves-library-182" title="Link to this heading">¶</a></h3>
+<p>Valve bodies whose operators you choose after placing them. See <a class="reference external" href="placing-parts.html#valves-with-a-choice-of-operators">Valves with a choice of operators</a>.</p>
+</section>
+</section>
+<section id="electric">
+<h2>Electric<a class="headerlink" href="#electric" title="Link to this heading">¶</a></h2>
+<section id="contacts-4">
+<h3>Contacts (4)<a class="headerlink" href="#contacts-4" title="Link to this heading">¶</a></h3>
+<table class="hlist"><tr><td><ul class="simple">
+<li><p>Make contact (NO)</p></li>
+<li><p>Break contact (NC)</p></li>
+</ul>
+</td><td><ul class="simple">
+<li><p>Changeover contact</p></li>
+<li><p>Contactor main contact (make)</p></li>
+</ul>
+</td></tr></table></section>
+<section id="command-devices-6">
+<h3>Command devices (6)<a class="headerlink" href="#command-devices-6" title="Link to this heading">¶</a></h3>
+<table class="hlist"><tr><td><ul class="simple">
+<li><p>Pushbutton, make contact</p></li>
+<li><p>Emergency stop, break contact, latching</p></li>
+<li><p>Pushbutton, break contact (stop)</p></li>
+</ul>
+</td><td><ul class="simple">
+<li><p>Selector switch, maintained (turn)</p></li>
+<li><p>Key-operated switch</p></li>
+<li><p>Foot switch, make contact</p></li>
+</ul>
+</td></tr></table></section>
+<section id="sensors-9">
+<h3>Sensors (9)<a class="headerlink" href="#sensors-9" title="Link to this heading">¶</a></h3>
+<table class="hlist"><tr><td><ul class="simple">
+<li><p>Position (limit) switch, make contact</p></li>
+<li><p>Proximity sensor, inductive, PNP</p></li>
+<li><p>Position (limit) switch, break contact</p></li>
+<li><p>Pressure switch, make contact</p></li>
+<li><p>Temperature switch (thermostat), make contact</p></li>
+</ul>
+</td><td><ul class="simple">
+<li><p>Float (level) switch, make contact</p></li>
+<li><p>Proximity sensor, capacitive</p></li>
+<li><p>Photoelectric sensor</p></li>
+<li><p>Reed switch (cylinder position sensor)</p></li>
+</ul>
+</td></tr></table></section>
+<section id="coils-loads-7">
+<h3>Coils &amp; loads (7)<a class="headerlink" href="#coils-loads-7" title="Link to this heading">¶</a></h3>
+<table class="hlist"><tr><td><ul class="simple">
+<li><p>Relay / contactor coil</p></li>
+<li><p>Valve solenoid coil (Y)</p></li>
+<li><p>Indicator lamp</p></li>
+<li><p>Motor, three-phase</p></li>
+</ul>
+</td><td><ul class="simple">
+<li><p>Buzzer</p></li>
+<li><p>Motor, DC</p></li>
+<li><p>Heating element</p></li>
+</ul>
+</td></tr></table></section>
+<section id="protection-supply-12">
+<h3>Protection &amp; supply (12)<a class="headerlink" href="#protection-supply-12" title="Link to this heading">¶</a></h3>
+<table class="hlist"><tr><td><ul class="simple">
+<li><p>Fuse</p></li>
+<li><p>DC supply, 24 V</p></li>
+<li><p>Circuit breaker (miniature)</p></li>
+<li><p>Motor protection circuit breaker</p></li>
+<li><p>Thermal overload relay (heater element)</p></li>
+<li><p>Overload relay auxiliary contact (95-96)</p></li>
+</ul>
+</td><td><ul class="simple">
+<li><p>Isolator (disconnector)</p></li>
+<li><p>Transformer, two windings</p></li>
+<li><p>Power supply AC/DC (rectifier)</p></li>
+<li><p>Earth (ground)</p></li>
+<li><p>Protective earth (PE)</p></li>
+<li><p>AC supply</p></li>
+</ul>
+</td></tr></table></section>
+<section id="timers-6">
+<h3>Timers (6)<a class="headerlink" href="#timers-6" title="Link to this heading">¶</a></h3>
+<table class="hlist"><tr><td><ul class="simple">
+<li><p>Make contact, delayed on closing (on-delay)</p></li>
+<li><p>Break contact, delayed on opening (on-delay)</p></li>
+<li><p>Make contact, delayed on opening (off-delay)</p></li>
+</ul>
+</td><td><ul class="simple">
+<li><p>Break contact, delayed on closing (off-delay)</p></li>
+<li><p>Relay coil, slow operating (on-delay)</p></li>
+<li><p>Relay coil, slow releasing (off-delay)</p></li>
+</ul>
+</td></tr></table></section>
+<section id="components-7">
+<h3>Components (7)<a class="headerlink" href="#components-7" title="Link to this heading">¶</a></h3>
+<table class="hlist"><tr><td><ul class="simple">
+<li><p>Potential / net label (joins wires by name, across sheets)</p></li>
+<li><p>Terminal</p></li>
+<li><p>Resistor</p></li>
+<li><p>Capacitor</p></li>
+</ul>
+</td><td><ul class="simple">
+<li><p>Diode</p></li>
+<li><p>Light-emitting diode (LED)</p></li>
+<li><p>Plug and socket</p></li>
+</ul>
+</td></tr></table></section>
+<section id="plc-i-o-12">
+<h3>PLC I/O (12)<a class="headerlink" href="#plc-i-o-12" title="Link to this heading">¶</a></h3>
+<table class="hlist"><tr><td><ul class="simple">
+<li><p>PLC digital input</p></li>
+<li><p>PLC digital output</p></li>
+<li><p>PLC CPU with power supply (scan time)</p></li>
+<li><p>PLC digital input card, 8 channels (input delay)</p></li>
+<li><p>PLC transistor output card, 8 channels, 0.5 A PNP</p></li>
+<li><p>PLC relay output card, 8 channels, 2 A</p></li>
+</ul>
+</td><td><ul class="simple">
+<li><p>PLC analog input card, 4 channels (0–10 V / 4–20 mA)</p></li>
+<li><p>PLC analog output card, 2 channels (±10 V / 4–20 mA)</p></li>
+<li><p>PLC temperature input card, 2 channels (RTD / thermocouple)</p></li>
+<li><p>PLC high-speed counter card (encoder A / B / Z)</p></li>
+<li><p>PLC pulse / PWM output (stepper or servo axis)</p></li>
+<li><p>Safety relay, 2-channel E-stop / guard (monitored reset)</p></li>
+</ul>
+</td></tr></table></section>
+<section id="drives-2">
+<h3>Drives (2)<a class="headerlink" href="#drives-2" title="Link to this heading">¶</a></h3>
+<table class="hlist"><tr><td><ul class="simple">
+<li><p>Frequency inverter (VFD)</p></li>
+</ul>
+</td><td><ul class="simple">
+<li><p>Servo drive with axis</p></li>
+</ul>
+</td></tr></table></section>
+</section>
+<section id="pneumatic">
+<h2>Pneumatic<a class="headerlink" href="#pneumatic" title="Link to this heading">¶</a></h2>
+<section id="directional-valves-51">
+<h3>Directional valves (51)<a class="headerlink" href="#directional-valves-51" title="Link to this heading">¶</a></h3>
+<p>Ready-made valves from 2/2 to 5/3, with solenoid, lever, pilot, roller and spring operators.</p>
+</section>
+<section id="supply-air-preparation-logic-29">
+<h3>Supply, air preparation &amp; logic (29)<a class="headerlink" href="#supply-air-preparation-logic-29" title="Link to this heading">¶</a></h3>
+<table class="hlist"><tr><td><ul class="simple">
+<li><p>Compressor</p></li>
+<li><p>Filter with water separator, manual drain</p></li>
+<li><p>Pressure regulator, relieving (3-way)</p></li>
+<li><p>Silencer</p></li>
+<li><p>Shuttle valve (OR)</p></li>
+<li><p>Pressure source, pneumatic</p></li>
+<li><p>Air receiver</p></li>
+<li><p>Air dryer</p></li>
+<li><p>Lubricator</p></li>
+<li><p>Filter with water separator, automatic drain</p></li>
+<li><p>Micro filter (coalescing)</p></li>
+<li><p>Air service unit (filter, regulator, gauge, lubricator)</p></li>
+<li><p>Filter-regulator</p></li>
+<li><p>Two-pressure valve (AND)</p></li>
+<li><p>Quick exhaust valve</p></li>
+</ul>
+</td><td><ul class="simple">
+<li><p>Time-delay valve (pneumatic timer, NC)</p></li>
+<li><p>Vacuum generator (ejector)</p></li>
+<li><p>Suction cup</p></li>
+<li><p>Vacuum switch</p></li>
+<li><p>Silencer with exhaust throttle</p></li>
+<li><p>Exhaust port, unthreaded</p></li>
+<li><p>Exhaust port, threaded for connection</p></li>
+<li><p>Pressure-relief valve, pneumatic (exhausting)</p></li>
+<li><p>Proportional pressure regulator</p></li>
+<li><p>Soft-start (filling) valve</p></li>
+<li><p>Pneumatic-electric converter (pressure switch)</p></li>
+<li><p>Air blow gun, manual</p></li>
+<li><p>Spray gun (spray nozzle)</p></li>
+<li><p>One-way flow control valve, pneumatic</p></li>
+</ul>
+</td></tr></table></section>
+<section id="actuators-10">
+<h3>Actuators (10)<a class="headerlink" href="#actuators-10" title="Link to this heading">¶</a></h3>
+<table class="hlist"><tr><td><ul class="simple">
+<li><p>Air motor, one direction</p></li>
+<li><p>Rodless cylinder, double-acting</p></li>
+<li><p>Cylinder, double-acting, magnetic piston (sensing)</p></li>
+<li><p>Cylinder, single-acting, spring extend</p></li>
+<li><p>Diaphragm actuator, single-acting</p></li>
+</ul>
+</td><td><ul class="simple">
+<li><p>Bellows actuator (air spring)</p></li>
+<li><p>Air motor, two directions</p></li>
+<li><p>Rotary actuator, pneumatic (rack and pinion)</p></li>
+<li><p>Vacuum pump</p></li>
+<li><p>Cylinder, double-acting, adjustable cushioning both ends (pneumatic)</p></li>
+</ul>
+</td></tr></table></section>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="calculators.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Calculators</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="commands.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">All Commands &amp; Shortcuts</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Jignesh Rathod
+            </div>
+            Made with 
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            <div class="last-updated">
+              Last updated on 29 Dec 2026</div>
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Part Library</a><ul>
+<li><a class="reference internal" href="#hydraulic">Hydraulic</a><ul>
+<li><a class="reference internal" href="#pumps-motors-31">Pumps &amp; motors (31)</a></li>
+<li><a class="reference internal" href="#cylinders-actuators-29">Cylinders &amp; actuators (29)</a></li>
+<li><a class="reference internal" href="#non-return-flow-53">Non-return &amp; flow (53)</a></li>
+<li><a class="reference internal" href="#pressure-control-22">Pressure control (22)</a></li>
+<li><a class="reference internal" href="#conditioning-measurement-53">Conditioning &amp; measurement (53)</a></li>
+<li><a class="reference internal" href="#directional-valves-59">Directional valves (59)</a></li>
+<li><a class="reference internal" href="#lines-connections-28">Lines &amp; connections (28)</a></li>
+<li><a class="reference internal" href="#directional-valves-library-182">Directional valves (library) (182)</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#electric">Electric</a><ul>
+<li><a class="reference internal" href="#contacts-4">Contacts (4)</a></li>
+<li><a class="reference internal" href="#command-devices-6">Command devices (6)</a></li>
+<li><a class="reference internal" href="#sensors-9">Sensors (9)</a></li>
+<li><a class="reference internal" href="#coils-loads-7">Coils &amp; loads (7)</a></li>
+<li><a class="reference internal" href="#protection-supply-12">Protection &amp; supply (12)</a></li>
+<li><a class="reference internal" href="#timers-6">Timers (6)</a></li>
+<li><a class="reference internal" href="#components-7">Components (7)</a></li>
+<li><a class="reference internal" href="#plc-i-o-12">PLC I/O (12)</a></li>
+<li><a class="reference internal" href="#drives-2">Drives (2)</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#pneumatic">Pneumatic</a><ul>
+<li><a class="reference internal" href="#directional-valves-51">Directional valves (51)</a></li>
+<li><a class="reference internal" href="#supply-air-preparation-logic-29">Supply, air preparation &amp; logic (29)</a></li>
+<li><a class="reference internal" href="#actuators-10">Actuators (10)</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="static/documentation_options.js?v=2a1b6494"></script>
+    <script src="static/doctools.js?v=fd6eb6e6"></script>
+    <script src="static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="static/manual.js?v=2a466072"></script>
+    </body>
+</html>

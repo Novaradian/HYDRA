@@ -18,7 +18,7 @@ if (Test-Path -LiteralPath $keyFile) { $Key = (Get-Content -LiteralPath $keyFile
 if (-not $Key -or $Key.Length -lt 32) { $Key = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N'); Set-Content -LiteralPath $keyFile -Value $Key -Encoding ASCII }
 
 $Mime = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'application/javascript; charset=utf-8'; '.css' = 'text/css; charset=utf-8'; '.json' = 'application/json; charset=utf-8'
-  '.webmanifest' = 'application/manifest+json'; '.png' = 'image/png'; '.svg' = 'image/svg+xml'; '.gif' = 'image/gif'; '.ico' = 'image/x-icon'; '.cur' = 'image/x-icon'
+  '.webmanifest' = 'application/manifest+json'; '.png' = 'image/png'; '.svg' = 'image/svg+xml'; '.gif' = 'image/gif'; '.jpg' = 'image/jpeg'; '.mp4' = 'video/mp4'; '.ico' = 'image/x-icon'; '.cur' = 'image/x-icon'
   '.ogg' = 'audio/ogg'; '.wav' = 'audio/wav'; '.mp3' = 'audio/mpeg'; '.txt' = 'text/plain; charset=utf-8'; '.md' = 'text/plain; charset=utf-8'; '.hydra' = 'application/zip'; '.woff2' = 'font/woff2' }
 
 function Open-App([string]$url) {

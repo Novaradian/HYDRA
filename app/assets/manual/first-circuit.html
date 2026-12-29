@@ -1,0 +1,753 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="./">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="author" title="About these documents" href="about.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Sample Projects" href="samples.html"><link rel="prev" title="Install or Run from a Folder" href="install.html">
+
+    <link rel="shortcut icon" href="static/hydra.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>Your First Circuit - HYDRA 0.8 Manual</title>
+      <link rel="stylesheet" type="text/css" href="static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="static/fonts.css?v=742171e9" />
+    <link rel="stylesheet" type="text/css" href="static/manual.css?v=e8397cd7" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  --font-stack: 'IBM Plex Sans','Segoe UI',system-ui,sans-serif;
+  --font-stack--monospace: 'JetBrains Mono',Consolas,monospace;
+  --color-brand-primary: #0A64C2;
+  --color-brand-content: #0A64C2;
+  --color-brand-visited: #0A64C2;
+  --color-foreground-primary: #1B2633;
+  --color-foreground-secondary: #3A4757;
+  --color-foreground-muted: #5B6878;
+  --color-foreground-border: #C9D3DE;
+  --color-background-primary: #FFFFFF;
+  --color-background-secondary: #F3F6F9;
+  --color-background-hover: #E9EEF3;
+  --color-background-border: #D5DEE7;
+  --color-admonition-background: #F7F9FB;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  --color-brand-primary: #6DB0FF;
+  --color-brand-content: #6DB0FF;
+  --color-brand-visited: #6DB0FF;
+  --color-foreground-primary: #E3EAF2;
+  --color-foreground-secondary: #B7C3D1;
+  --color-foreground-muted: #93A1B2;
+  --color-foreground-border: #4A5869;
+  --color-background-primary: #161D26;
+  --color-background-secondary: #1C2530;
+  --color-background-hover: #24303D;
+  --color-background-border: #2F3C4B;
+  --color-admonition-background: #1C2530;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  --color-brand-primary: #6DB0FF;
+  --color-brand-content: #6DB0FF;
+  --color-brand-visited: #6DB0FF;
+  --color-foreground-primary: #E3EAF2;
+  --color-foreground-secondary: #B7C3D1;
+  --color-foreground-muted: #93A1B2;
+  --color-foreground-border: #4A5869;
+  --color-background-primary: #161D26;
+  --color-background-secondary: #1C2530;
+  --color-background-hover: #24303D;
+  --color-background-border: #2F3C4B;
+  --color-admonition-background: #1C2530;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="index.html"><div class="brand">HYDRA 0.8 Manual</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="hy-brand" href="index.html"><img src="static/hydra-logo.svg" alt="" width="40" height="40"><span><b>HYDRA</b><small>0.8.0 Manual</small></span></a><form class="sidebar-search-container" method="get" action="search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><nav class="hy-tree" aria-label="Manual contents">
+  <details open><summary>Getting Started</summary><ul>
+    <li><a href="about.html">About HYDRA</a></li>
+    <li><a href="whats-new.html">What&#39;s New</a></li>
+    <li><a href="install.html">Install or Run from a Folder</a></li>
+    <li><a href="#" aria-current="page">Your First Circuit</a></li>
+    <li><a href="samples.html">Sample Projects</a></li>
+  </ul></details>
+  <details><summary>User Interface</summary><ul>
+    <li><a href="home-tab.html">Home Tab</a></li>
+    <li><a href="workspaces.html">Window &amp; Panels</a></li>
+    <li><a href="command-search.html">Command Search</a></li>
+    <li><a href="preferences.html">Themes &amp; Preferences</a></li>
+  </ul></details>
+  <details><summary>Circuit Designer</summary><ul>
+    <li><a href="placing-parts.html">Placing Parts</a></li>
+    <li><a href="lines.html">Lines &amp; Junctions</a></li>
+    <li><a href="values.html">Values &amp; Sizes</a></li>
+    <li><a href="ruler.html">Ruler &amp; Reference Lines</a></li>
+    <li><a href="cross-references.html">IDs, Links &amp; Cross-References</a></li>
+    <li><a href="assemblies.html">Assemblies &amp; Machine Sheets</a></li>
+    <li><a href="rule-check.html">Rule Check</a></li>
+    <li><a href="import-circuit.html">Import a Circuit</a></li>
+  </ul></details>
+  <details><summary>Simulation</summary><ul>
+    <li><a href="drives.html">Pumps, Motors &amp; Drives</a></li>
+    <li><a href="run-simulation.html">Run Simulation</a></li>
+    <li><a href="simulation-graph.html">Simulation Graph</a></li>
+    <li><a href="solver.html">Solver &amp; Fluid</a></li>
+    <li><a href="neural-networks.html">Neural Networks</a></li>
+  </ul></details>
+  <details><summary>Electric &amp; PLC</summary><ul>
+    <li><a href="electric.html">Electric Circuit Designer</a></li>
+    <li><a href="mixed-sheets.html">Electric Parts on a Hydraulic Sheet</a></li>
+    <li><a href="plc-cards.html">PLC Cards</a></li>
+    <li><a href="logic-coder.html">Logic Coder</a></li>
+    <li><a href="structured-text.html">Structured Text</a></li>
+    <li><a href="operator-panel.html">Operator Panel</a></li>
+  </ul></details>
+  <details><summary>Custom Parts</summary><ul>
+    <li><a href="valve-creator.html">Valve Creator</a></li>
+    <li><a href="symbol-sketcher.html">Symbol Sketcher</a></li>
+    <li><a href="library-manager.html">Library Manager</a></li>
+  </ul></details>
+  <details><summary>AI Assistant</summary><ul>
+    <li><a href="ai-connect.html">Connect an AI</a></li>
+    <li><a href="ai-build.html">Build a Circuit with AI</a></li>
+  </ul></details>
+  <details><summary>Files &amp; Export</summary><ul>
+    <li><a href="projects.html">Projects &amp; Backups</a></li>
+    <li><a href="export.html">PDF, SVG, PNG and DXF</a></li>
+    <li><a href="parts-list.html">Parts List &amp; Netlist</a></li>
+  </ul></details>
+  <details><summary>Reference</summary><ul>
+    <li><a href="commands.html">All Commands &amp; Shortcuts</a></li>
+    <li><a href="part-library.html">Part Library</a></li>
+    <li><a href="calculators.html">Calculators</a></li>
+    <li><a href="troubleshooting.html">Troubleshooting</a></li>
+  </ul></details>
+</nav><div class="hy-links"><a class="hy-dl" href="https://github.com/Novaradian/HYDRA/releases/latest">Download HYDRA</a><a href="https://github.com/Novaradian/HYDRA">GitHub</a><a href="https://novaradian.com/">novaradian.com</a></div></div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          
+
+<div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="your-first-circuit">
+<h1>Your First Circuit<a class="headerlink" href="#your-first-circuit" title="Link to this heading">¶</a></h1>
+<p>In this tutorial you build a hydraulic circuit from an empty sheet, run it, and correct what the simulation warns you about. The circuit is a pump with its electric motor, a relief valve and a 4/3 directional valve that extends and retracts a cylinder. It takes eight parts. HYDRA draws three of the lines for you and you draw the other four.</p>
+<figure class="clip"><video aria-label="The finished circuit running: the cylinder extends, then retracts" loop="" muted="" playsinline="" poster="static/first-run.jpg" preload="metadata" src="static/first-run.mp4"></video><button type="button">Play</button><figcaption><p>The finished circuit. One click on a valve box extends the cylinder, a click on the opposite box retracts it.</p>
+</figcaption></figure><div class="note admonition">
+<p class="admonition-title">Before you start</p>
+<p>Start HYDRA as the Windows app, or open <code class="docutils literal notranslate"><span class="pre">HYDRA.html</span></code> in Chrome or Edge. You do not need an account or an internet connection.</p>
+</div>
+<section id="create-a-project">
+<h2>1. Create a project<a class="headerlink" href="#create-a-project" title="Link to this heading">¶</a></h2>
+<p>Press <kbd class="kbd docutils literal notranslate">Alt</kbd>-<kbd class="kbd docutils literal notranslate">N</kbd>, or choose <span class="menuselection">File ‣ New Project…</span> from the menus.</p>
+<figure class="align-default" id="id1">
+<a class="reference internal image-reference" href="images/new-project.png"><img alt="New Project dialog with name, template, unit system and Create button numbered" src="images/new-project.png" style="width: 500px;" />
+</a>
+<figcaption>
+<p><span class="caption-text">The New Project dialog.</span><a class="headerlink" href="#id1" title="Link to this image">¶</a></p>
+</figcaption>
+</figure>
+<div class="callouts docutils container">
+<ol class="arabic simple">
+<li><p><strong>Project name.</strong> Type <code class="docutils literal notranslate"><span class="pre">First</span> <span class="pre">circuit</span></code>.</p></li>
+<li><p><strong>Template.</strong> Choose <em>Hydraulic machine</em>. It starts you with one empty hydraulic sheet.</p></li>
+<li><p><strong>Unit system.</strong> Keep <em>SI-bar</em>, so that pressures read in bar and flows in L/min.</p></li>
+<li><p><strong>Create</strong> opens the sheet in the Circuit Designer.</p></li>
+</ol>
+</div><div class="admonition tip">
+<p class="admonition-title">Tip</p>
+<p><kbd class="kbd docutils literal notranslate">Ctrl</kbd>-<kbd class="kbd docutils literal notranslate">N</kbd> does the same in the Windows app. In a browser, <kbd class="kbd docutils literal notranslate">Ctrl</kbd>-<kbd class="kbd docutils literal notranslate">N</kbd> can open a new browser window instead, so use <kbd class="kbd docutils literal notranslate">Alt</kbd>-<kbd class="kbd docutils literal notranslate">N</kbd> there.</p>
+</div>
+<section id="the-circuit-designer">
+<h3>The Circuit Designer<a class="headerlink" href="#the-circuit-designer" title="Link to this heading">¶</a></h3>
+<figure class="align-default" id="id2">
+<img alt="Circuit Designer window with seven areas numbered" src="images/window.png" />
+<figcaption>
+<p><span class="caption-text">The Circuit Designer with an empty sheet. Click any figure to enlarge it.</span><a class="headerlink" href="#id2" title="Link to this image">¶</a></p>
+</figcaption>
+</figure>
+<div class="callouts docutils container">
+<ol class="arabic simple">
+<li><p><strong>Menus.</strong> Every command, with its shortcut beside it.</p></li>
+<li><p><strong>Drawing tools.</strong> Lines, wire, junction, text, rotate, grid, snap, auto connect and ruler.</p></li>
+<li><p><strong>Library.</strong> Every hydraulic, electric and pneumatic part, with a search box.</p></li>
+<li><p><strong>Sheet.</strong> An A3 drawing with a 5 mm grid. The pointer position is shown at its top right.</p></li>
+<li><p><strong>Properties.</strong> The values of whatever you select.</p></li>
+<li><p><strong>Rule check</strong> and <strong>Simulate.</strong></p></li>
+<li><p><strong>Status bar.</strong> Units, saved state, sheet size, grid and snap.</p></li>
+</ol>
+</div></section>
+</section>
+<section id="place-the-parts">
+<h2>2. Place the parts<a class="headerlink" href="#place-the-parts" title="Link to this heading">¶</a></h2>
+<p>Search for a part, click it in the <span class="guilabel">Library</span> panel, then click on the sheet. While the part hangs on the pointer, <kbd class="kbd docutils literal notranslate">R</kbd> rotates it and <kbd class="kbd docutils literal notranslate">M</kbd> mirrors it.</p>
+<p>Start with the cylinder. Its ports face up in the library and you need them facing the valve below, so press <kbd class="kbd docutils literal notranslate">R</kbd> <kbd class="kbd docutils literal notranslate">R</kbd> <kbd class="kbd docutils literal notranslate">M</kbd> before you click.</p>
+<figure class="align-default" id="id3">
+<img alt="The Library panel filtered to cylinders, with the double-acting cylinder hanging on the pointer" src="images/place-cylinder.png" />
+<figcaption>
+<p><span class="caption-text">The cylinder before the click, already turned so that its ports face down.</span><a class="headerlink" href="#id3" title="Link to this image">¶</a></p>
+</figcaption>
+</figure>
+<p>Place all eight parts, in this order. The positions are the ones used in the figures, read from the top right of the sheet. Yours only need to be close.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 16.0%" />
+<col style="width: 46.0%" />
+<col style="width: 16.0%" />
+<col style="width: 22.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Search</p></th>
+<th class="head"><p>Part</p></th>
+<th class="head"><p>Turn</p></th>
+<th class="head"><p>Position X, Y</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cylinder</span></code></p></td>
+<td><p>Cylinder, double-acting, single rod</p></td>
+<td><p><kbd class="kbd docutils literal notranslate">R</kbd> <kbd class="kbd docutils literal notranslate">R</kbd> <kbd class="kbd docutils literal notranslate">M</kbd></p></td>
+<td><p>150, 60</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">4/3</span> <span class="pre">closed</span></code></p></td>
+<td><p>4/3 DCV, closed centre, solenoid</p></td>
+<td><p>none</p></td>
+<td><p>150, 130</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">pump</span></code></p></td>
+<td><p>Hydraulic pump, fixed displacement</p></td>
+<td><p>none</p></td>
+<td><p>145, 220</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">electric</span> <span class="pre">motor</span></code></p></td>
+<td><p>Electric motor (prime mover)</p></td>
+<td><p>none</p></td>
+<td><p>115, 220</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">relief</span></code></p></td>
+<td><p>Pressure-relief valve, direct operated</p></td>
+<td><p><kbd class="kbd docutils literal notranslate">R</kbd> <kbd class="kbd docutils literal notranslate">R</kbd> <kbd class="kbd docutils literal notranslate">M</kbd></p></td>
+<td><p>190, 190</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tank</span></code></p></td>
+<td><p>Reservoir (tank), vented</p></td>
+<td><p>none</p></td>
+<td><p>145, 260</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tank</span></code></p></td>
+<td><p>Reservoir (tank), vented</p></td>
+<td><p>none</p></td>
+<td><p>190, 230</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tank</span></code></p></td>
+<td><p>Reservoir (tank), vented</p></td>
+<td><p>none</p></td>
+<td><p>230, 230</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Two things happen while you place them:</p>
+<ul class="simple">
+<li><p><strong>The motor joins the pump.</strong> Its shaft touches the pump's shaft. That is what drives the pump: a motor that is only drawn nearby does not.</p></li>
+<li><p><strong>Ports that line up are connected.</strong> <em>Auto connect</em> draws a line when a port of the new part faces an open port straight above, below or beside it. Here it joins the pump to the valve, the pump to its tank and the relief valve to its tank.</p></li>
+</ul>
+<figure class="align-default" id="id4">
+<a class="reference internal image-reference" href="images/shaft.png"><img alt="Electric motor and pump with their shafts touching" src="images/shaft.png" style="width: 460px;" />
+</a>
+<figcaption>
+<p><span class="caption-text">The motor's shaft end lies on the pump's shaft end, so motor 1M1 drives pump 1P1.</span><a class="headerlink" href="#id4" title="Link to this image">¶</a></p>
+</figcaption>
+</figure>
+<p>Now tidy the labels. Select the cylinder and set <span class="menuselection">Properties ‣ Tag label</span> to <em>Top</em>, so that the rod does not slide over it. Select the motor and set it to <em>Bottom</em>.</p>
+<figure class="align-default" id="id5">
+<a class="reference internal image-reference" href="images/parts-placed.png"><img alt="Eight placed parts with three lines already drawn, orange open ports and the tags" src="images/parts-placed.png" style="width: 460px;" />
+</a>
+<figcaption>
+<p><span class="caption-text">All parts placed. Orange circles are ports that are not connected yet. HYDRA numbers the tags for you: 1A1 is the actuator, 1V1 and 1V2 are valves, 1P1 is the pump, 1M1 is its motor, and 1Z1 to 1Z3 are the tanks.</span><a class="headerlink" href="#id5" title="Link to this image">¶</a></p>
+</figcaption>
+</figure>
+</section>
+<section id="connect-the-ports">
+<h2>3. Connect the ports<a class="headerlink" href="#connect-the-ports" title="Link to this heading">¶</a></h2>
+<p>Press <kbd class="kbd docutils literal notranslate">W</kbd> for the <span class="guilabel">Working line</span> tool. Click the first port, then the second. The line finds its own right-angled route. Press <kbd class="kbd docutils literal notranslate">W</kbd> again for the next line. Four lines are left to draw.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 24.0%" />
+<col style="width: 30.0%" />
+<col style="width: 46.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>From</p></th>
+<th class="head"><p>To</p></th>
+<th class="head"><p>Purpose</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Cylinder <strong>A</strong> (left)</p></td>
+<td><p>Valve <strong>A</strong></p></td>
+<td><p>Extends the cylinder</p></td>
+</tr>
+<tr class="row-odd"><td><p>Cylinder <strong>B</strong> (right)</p></td>
+<td><p>Valve <strong>B</strong></p></td>
+<td><p>Retracts the cylinder</p></td>
+</tr>
+<tr class="row-even"><td><p>Relief valve <strong>P</strong></p></td>
+<td><p>The pump line</p></td>
+<td><p>Protects the pump</p></td>
+</tr>
+<tr class="row-odd"><td><p>Valve <strong>T</strong></p></td>
+<td><p>Tank 1Z3</p></td>
+<td><p>Main return</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The relief valve joins the middle of the pump line, not a port. Click the relief valve port first, then click anywhere on the pump line. HYDRA splits the line there and adds a junction.</p>
+<figure class="align-default" id="id6">
+<a class="reference internal image-reference" href="images/draw-line.png"><img alt="A working line being drawn from the relief valve to the pump line, with an orange ring at the join" src="images/draw-line.png" style="width: 520px;" />
+</a>
+<figcaption>
+<p><span class="caption-text">Joining a line. The orange ring shows where the junction will be.</span><a class="headerlink" href="#id6" title="Link to this image">¶</a></p>
+</figcaption>
+</figure>
+<p>For the main return, click a corner on the way so that the line goes around the relief valve: valve <strong>T</strong>, then the sheet at 155, 155, then at 230, 155, then the tank.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 30.0%" />
+<col style="width: 70.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Key</p></th>
+<th class="head"><p>What it does</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Click on the sheet</p></td>
+<td><p>Adds a corner</p></td>
+</tr>
+<tr class="row-odd"><td><p><kbd class="kbd docutils literal notranslate">Backspace</kbd></p></td>
+<td><p>Removes the last corner</p></td>
+</tr>
+<tr class="row-even"><td><p><kbd class="kbd docutils literal notranslate">Enter</kbd></p></td>
+<td><p>Ends the line without a port</p></td>
+</tr>
+<tr class="row-odd"><td><p><kbd class="kbd docutils literal notranslate">Esc</kbd></p></td>
+<td><p>Cancels the line</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<figure class="align-default" id="id7">
+<a class="reference internal image-reference" href="images/circuit-done.png"><img alt="The finished circuit with all ports connected" src="images/circuit-done.png" style="width: 460px;" />
+</a>
+<figcaption>
+<p><span class="caption-text">The finished circuit. No orange ports are left. HYDRA colours each line by its use: red for pressure, blue for return, orange for the lines to the cylinder and green for suction.</span><a class="headerlink" href="#id7" title="Link to this image">¶</a></p>
+</figcaption>
+</figure>
+</section>
+<section id="check-the-drawing">
+<h2>4. Check the drawing<a class="headerlink" href="#check-the-drawing" title="Link to this heading">¶</a></h2>
+<p>Press <kbd class="kbd docutils literal notranslate">F7</kbd>. The rule check opens below the sheet and looks for open ports, repeated tags, a pump without a relief valve and return lines that do not reach a tank.</p>
+<figure class="align-default" id="id8">
+<img alt="Rule check panel with four passed checks and one blue note" src="images/rule-check.png" />
+<figcaption>
+<p><span class="caption-text">The rule check passes. The blue line is a note, not an error: the solenoids only need wires or tags when an electric circuit switches the valve.</span><a class="headerlink" href="#id8" title="Link to this image">¶</a></p>
+</figcaption>
+</figure>
+</section>
+<section id="run-it">
+<h2>5. Run it<a class="headerlink" href="#run-it" title="Link to this heading">¶</a></h2>
+<ol class="arabic simple">
+<li><p>Press <kbd class="kbd docutils literal notranslate">F5</kbd>. The motor starts and the pump turns. The valve is in its closed centre position, so the oil has nowhere to go. The pump line turns red and the relief valve opens at about 160 bar.</p></li>
+<li><p>Click the <strong>left box</strong> of the valve. It slides across, and the cylinder extends.</p></li>
+<li><p>Wait until the cylinder stops, then click the <strong>right box</strong>. The cylinder retracts, faster than it extended.</p></li>
+<li><p>Click the motor to stop it. The pump gives no more oil. Click it again to start it.</p></li>
+<li><p>Press <kbd class="kbd docutils literal notranslate">Shift</kbd>-<kbd class="kbd docutils literal notranslate">F5</kbd> to stop and go back to drawing.</p></li>
+</ol>
+<p>The readings match a hand calculation. The pump delivers 16 cm³ × 1450 rpm = 23.2 L/min:</p>
+<div class="table-wrapper colwidths-given num docutils container">
+<table class="num docutils align-default">
+<colgroup>
+<col style="width: 24.0%" />
+<col style="width: 42.0%" />
+<col style="width: 34.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Stroke</p></th>
+<th class="head"><p>Flow ÷ piston area</p></th>
+<th class="head"><p>Speed shown by HYDRA</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Extend</p></td>
+<td><p>23.2 L/min ÷ 31.2 cm² = 124 mm/s</p></td>
+<td><p>124 mm/s</p></td>
+</tr>
+<tr class="row-odd"><td><p>Retract</p></td>
+<td><p>23.2 L/min ÷ 21.0 cm² = 184 mm/s</p></td>
+<td><p>184 mm/s</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The areas come from the cylinder's bore of 63 mm and rod of 36 mm. The rod takes up space on the retract side, so the same flow moves the piston faster.</p>
+</section>
+<section id="clear-the-warnings">
+<h2>6. Clear the warnings<a class="headerlink" href="#clear-the-warnings" title="Link to this heading">¶</a></h2>
+<p>While it ran, some lines and the cylinder were highlighted in orange. Those are limits being exceeded. Run the circuit again through a full extend and retract, then press <kbd class="kbd docutils literal notranslate">Ctrl</kbd>-<kbd class="kbd docutils literal notranslate">J</kbd> and open the <span class="guilabel">Simulation</span> tab to read them.</p>
+<figure class="align-default" id="id9">
+<a class="reference internal image-reference" href="images/warnings.png"><img alt="A list of warnings: lines with too high oil velocity and one cylinder above its rated pressure" src="images/warnings.png" style="width: 560px;" />
+</a>
+<figcaption>
+<p><span class="caption-text">Each warning gives the measured value, the limit and the time it first happened. <em>Now</em> marks a limit that is exceeded at this moment.</span><a class="headerlink" href="#id9" title="Link to this image">¶</a></p>
+</figcaption>
+</figure>
+<p>A line with no size set is simulated as DN10, which is too thin for most of this circuit. Stop the simulation, click each line and set <span class="guilabel">Nominal size / hose</span> in Properties.</p>
+<figure class="align-default" id="id10">
+<a class="reference internal image-reference" href="images/line-size.png"><img alt="Properties of a working line with the nominal size field" src="images/line-size.png" style="width: 300px;" />
+</a>
+<figcaption>
+<p><span class="caption-text">Properties of the suction line. Type the size, then press <kbd class="kbd docutils literal notranslate">Enter</kbd>.</span><a class="headerlink" href="#id10" title="Link to this image">¶</a></p>
+</figcaption>
+</figure>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 44.0%" />
+<col style="width: 26.0%" />
+<col style="width: 30.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Click</p></th>
+<th class="head"><p>Set</p></th>
+<th class="head"><p>Reason</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Suction line, 1P1 to 1Z1</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DN25</span></code></p></td>
+<td><p>Limit 1.2 m/s</p></td>
+</tr>
+<tr class="row-odd"><td><p>Pump line, both halves</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DN12</span></code></p></td>
+<td><p>Limit 5 m/s</p></td>
+</tr>
+<tr class="row-even"><td><p>Cylinder line A, 1A1.A to 1V1.A</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DN16</span></code></p></td>
+<td><p>Limit 5 m/s</p></td>
+</tr>
+<tr class="row-odd"><td><p>Cylinder line B, 1A1.B to 1V1.B</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DN12</span></code></p></td>
+<td><p>Limit 5 m/s</p></td>
+</tr>
+<tr class="row-even"><td><p>Relief return, 1V2 to 1Z2</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DN16</span></code></p></td>
+<td><p>Limit 3 m/s</p></td>
+</tr>
+<tr class="row-odd"><td><p>Main return, 1V1 to 1Z3</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DN16</span></code></p></td>
+<td><p>Limit 3 m/s</p></td>
+</tr>
+<tr class="row-even"><td><p>Relief valve 1V2, <span class="guilabel">Setting</span></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">140</span></code> bar</p></td>
+<td><p>Cylinder is rated 160 bar</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Press <kbd class="kbd docutils literal notranslate">F5</kbd> and move the cylinder both ways again.</p>
+<figure class="align-default" id="id11">
+<a class="reference internal image-reference" href="images/clean-run.png"><img alt="The corrected circuit running with no orange highlights" src="images/clean-run.png" style="width: 460px;" />
+</a>
+<figcaption>
+<p><span class="caption-text">The corrected circuit, moving steadily with nothing highlighted. A violet line is normal on the suction side: violet marks pressure below atmospheric.</span><a class="headerlink" href="#id11" title="Link to this image">¶</a></p>
+</figcaption>
+</figure>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Some warnings can still be listed without the word <em>now</em>. They are short pressure spikes from the moment the valve shifts. While the cylinder moves steadily, nothing stays highlighted.</p>
+</div>
+</section>
+<section id="save">
+<h2>7. Save<a class="headerlink" href="#save" title="Link to this heading">¶</a></h2>
+<p>Press <kbd class="kbd docutils literal notranslate">Ctrl</kbd>-<kbd class="kbd docutils literal notranslate">S</kbd>. The project is saved as one <code class="docutils literal notranslate"><span class="pre">.hydra</span></code> file that holds every sheet, value and custom part.</p>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<p><a class="reference internal" href="drives.html"><span class="doc">Pumps, Motors &amp; Drives</span></a> explains what turns a pump. <a class="reference internal" href="run-simulation.html"><span class="doc">Run Simulation</span></a> explains every simulation control, reading and warning.</p>
+</div>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="samples.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Sample Projects</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="install.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Install or Run from a Folder</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Jignesh Rathod
+            </div>
+            Made with 
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            <div class="last-updated">
+              Last updated on 29 Dec 2026</div>
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Your First Circuit</a><ul>
+<li><a class="reference internal" href="#create-a-project">1. Create a project</a><ul>
+<li><a class="reference internal" href="#the-circuit-designer">The Circuit Designer</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#place-the-parts">2. Place the parts</a></li>
+<li><a class="reference internal" href="#connect-the-ports">3. Connect the ports</a></li>
+<li><a class="reference internal" href="#check-the-drawing">4. Check the drawing</a></li>
+<li><a class="reference internal" href="#run-it">5. Run it</a></li>
+<li><a class="reference internal" href="#clear-the-warnings">6. Clear the warnings</a></li>
+<li><a class="reference internal" href="#save">7. Save</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="static/documentation_options.js?v=2a1b6494"></script>
+    <script src="static/doctools.js?v=fd6eb6e6"></script>
+    <script src="static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="static/manual.js?v=2a466072"></script>
+    </body>
+</html>

@@ -26,6 +26,10 @@ The built app (`dist/HYDRA`, the release zip) bundles the open-source components
 
 Exact versions: `lib/VERSIONS.txt` in the built app.
 
+## Manual (`manual/` in the built app)
+Built with [Sphinx](https://www.sphinx-doc.org) (BSD-2-Clause) and the [Furo](https://github.com/pradyunsg/furo) theme
+(MIT), whose scripts and styles are in `manual/static`.
+
 ## Fonts (embedded in `HYDRA.html` and the two tools)
 | Font | Licence |
 |---|---|
